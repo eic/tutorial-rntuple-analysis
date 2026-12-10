@@ -325,7 +325,7 @@
       </div>
     </nav><main id="main-content" class="main-content"><div class="container lesson-content">
         <h1>Introduction</h1>
-        <p>Last updated on 2026-12-01 |
+        <p>Last updated on 2026-12-10 |
 
         <a href="https://github.com/eic/tutorial-analysis/edit/main/episodes/01-introduction.md" class="external-link">Edit this page <i aria-hidden="true" data-feather="edit"></i></a></p>
 
@@ -364,12 +364,10 @@
 <p>More detailed information on the simulation productions, including
 the information presented below, can be found on the <a href="https://eic.github.io/epic-prod/" class="external-link">Simulation Production Campaign
 Website</a>.</p>
-<p><strong>Note that as of March 2026, Rucio will soon become the
-default and preferred method to browse and find files and datasets. A
-tutorial on using Rucio for this purpose will be presented soon, please
-see the <a href="https://eic.github.io/tutorial-file-access/" class="external-link">File
-Access Tutorial</a> for the latest version of this
-tutorial.</strong></p>
+<p><strong>Note that as of March 2026, Rucio is the default and
+preferred method to browse and find files and datasets. A tutorial on
+using Rucio for this purpose is available here - <a href="https://eic.github.io/tutorial-file-access/" class="external-link">File Access
+Tutorial</a>.</strong></p>
 <section><h2 class="section-heading" id="simulation-files-organization">Simulation Files Organization<a class="anchor" aria-label="anchor" href="#simulation-files-organization"></a></h2>
 <hr class="half-width"><p>There are three broad classes of files stored on xrootd, each in
 their own directory:</p>
@@ -483,48 +481,6 @@ local copy of all files.</p>
 </div>
 </div>
 </div>
-<!---
-## Advanced Use Case - Grabbing a whole bunch of files
-
-I won't go through this in the tutorial, but this may be something you want to come back to as you get deeper into writing and using your own analysis code. This advanced use case involves copying/using a large number of processed files. Something you might want to do once your analysis is out of the testing phase and onto the "Let's process ALL of the data!" stage.
-
-If you're moving a lot of files around, you might normally resort to using a wildcard -
-
-```bash
-cp File* My_Folder/
-```
-
-or similar. However, with xrdcp, this isn't so trivial. Some methods to test and try are include below.
-
-where here we're finding things in the given path that match the name pattern provided, and copying them to our current directory.
-
-Alternatively, you could grab a list of the files you want and pipe them to a file -
-
-```bash
-xrdfs root://dtn2304.jlab.org:8443 ls /jlab-osdf-ro/eic/EPIC/cache/RECO/26.03.0/epic_craterlake/DIS/NC/18x275/minQ2=10 | sed 's|^|root://dtn2304.jlab.org:8443/|g' > list.txt
-```
-
-In this case, we're listing all files on the server in that path, piping them to sed and inserting "root://dtn2304.jlab.org:8443/" at the front and then feeding the output to the file "list.txt".
-
-```bash
-more list.txt
-root://dtn2304.jlab.org:8443//jlab-osdf-ro/eic/EPIC/cache/RECO/26.03.0/epic_craterlake/DIS/NC/18x275/minQ2=10/pythia8NCDIS_18x275_minQ2=10_beamEffects_xAngle=-0.025_hiDiv_1.0000.eicrecon.edm4eic.root
-root://dtn2304.jlab.org:8443//jlab-osdf-ro/eic/EPIC/cache/RECO/26.03.0/epic_craterlake/DIS/NC/18x275/minQ2=10/pythia8NCDIS_18x275_minQ2=10_beamEffects_xAngle=-0.025_hiDiv_1.0001.eicrecon.edm4eic.root
-...
-```
-We could then, for example, feed this list to a TChain -
-
-```c++
-TChain events("events")
-std::ifstream in("list.txt")
-std::string file("")
-while (in >> file) events.Add(file.data())
-events.Scan("@MCParticles.size()","","",10)
-```
-Where in the final line we're only going to skim over the first 10 events.
-
-It should be noted that the best solution may just be to run the files from the server, rather than copying them to somewhere else and running them there.
--->
 <div id="keypoints1" class="callout keypoints">
 <div class="callout-square">
 <i class="callout-icon" data-feather="key"></i>
@@ -532,7 +488,9 @@ It should be noted that the best solution may just be to run the files from the 
 <h2 class="callout-header">Key Points</h2>
 <div class="callout-inner">
 <div class="callout-content">
-<ul><li>Use <code>xrdcp</code> from within eic-shell to copy files to your
+<ul><li>Identify files you want using <code>rucio</code>
+</li>
+<li>Use <code>xrdcp</code> from within eic-shell to copy files to your
 local environment.</li>
 </ul></div>
 </div>
@@ -579,7 +537,7 @@ any links that you are not going to use.
         <p>Materials licensed under <a href="LICENSE.html">CC-BY 4.0</a> by the authors</p>
 
         <p>Template licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/" class="external-link">CC-BY 4.0</a> by <a href="https://carpentries.org/" class="external-link">The Carpentries</a></p>
-        <p>Built with <a href="https://github.com/carpentries/sandpaper/tree/" class="external-link">sandpaper (0.21.2)</a>, <a href="https://github.com/carpentries/pegboard/tree/" class="external-link">pegboard (0.8.0)</a>, and <a href="https://github.com/carpentries/varnish/tree/" class="external-link">varnish (1.1.4)</a></p>
+        <p>Built with <a href="https://github.com/carpentries/sandpaper/tree/" class="external-link">sandpaper (0.21.3)</a>, <a href="https://github.com/carpentries/pegboard/tree/" class="external-link">pegboard (0.8.0)</a>, and <a href="https://github.com/carpentries/varnish/tree/" class="external-link">varnish (1.1.4)</a></p>
 		</div>
 		</footer></div> <!-- / div.container -->
 	<div id="to-top">
@@ -601,8 +559,8 @@ any links that you are not going to use.
   "url": "https://eic.github.io/tutorial-analysis/instructor/01-introduction.html",
   "identifier": "https://eic.github.io/tutorial-analysis/instructor/01-introduction.html",
   "dateCreated": "2021-01-01",
-  "dateModified": "2026-12-01",
-  "datePublished": "2026-12-08"
+  "dateModified": "2026-12-10",
+  "datePublished": "2026-12-10"
 }
 
   </script><script>
