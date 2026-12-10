@@ -17,6 +17,8 @@ Knowledge of CERN ROOT and RDataFrames is assumed. Please take a look at the
 This tutorial follows other tutorials in the EIC series:
 
 - [Setting Up Your Environment](https://eic.github.io/tutorial-setting-up-environment/)
+- [File Access with Rucio](https://eic.github.io/tutorial-file-access/)
+- [Understanding Simulation Output](https://eic.github.io/tutorial-understanding-sim-output/)
 
 Further information is included in other tutorials:
 
