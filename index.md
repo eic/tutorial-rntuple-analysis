@@ -2,17 +2,16 @@
 site: sandpaper::sandpaper_site
 ---
 
-Welcome to the EIC Tutorial on analyzing simulation output!
+Welcome to the EIC Tutorial on analyzing simulation output RNTuples!
 
 This tutorial covers how to access, explore, and analyze the reconstructed simulation output produced
-by the ePIC software stack (EICrecon), using ROOT, Python/uproot, RDataFrame, and PODIO based
-approaches.
+by the ePIC software stack (EICrecon), using ROOT RNTuple tools.
 
 ::::::::::::::::::::::::::::::::::::::::::::: prereq
 
 ## Prerequisites
 
-Knowledge of CERN ROOT and/or Python/RDataFrames is assumed. Please take a look at the
+Knowledge of CERN ROOT and RDataFrames is assumed. Please take a look at the
 [Setup](learners/setup.md) page for necessary prerequisites for this lesson.
 
 This tutorial follows other tutorials in the EIC series:
