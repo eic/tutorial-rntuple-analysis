@@ -1,9 +1,9 @@
-# Analyzing EIC Simulation Output with RNTuples
+# Analyzing EIC Simulation Output RNTuples
 
 [![The Carpentries Workbench](https://img.shields.io/badge/Built%20with-The%20Carpentries%20Workbench-071159.svg)](https://carpentries.github.io/sandpaper-docs/)
 
 An ePIC tutorial that shows how to locate, explore, and analyze the reconstructed simulation output
-produced by EICrecon, using ROOT RNTuples.
+RNTuples produced by EICrecon, using ROOT.
 
 This lesson is built with [The Carpentries Workbench](https://carpentries.github.io/sandpaper-docs/).
 
