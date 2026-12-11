@@ -783,7 +783,7 @@ any links that you are not going to use.
  -->
 </section></section><section id="aio-03-analysis"><p>Content from <a href="03-analysis.html">Analyzing the Reconstruction Output</a></p>
 <hr>
-<p>Last updated on 2026-12-10 |
+<p>Last updated on 2026-12-11 |
 
         <a href="https://github.com/eic/tutorial-rntuple-analysis/edit/main/episodes/03-analysis.md" class="external-link">Edit this page <i aria-hidden="true" data-feather="edit"></i></a></p>
 <div class="text-end">
@@ -797,7 +797,7 @@ any links that you are not going to use.
 <div class="inner">
 <h3 class="card-title">Questions</h3>
 <ul>
-<li>How does one utilize the reconstruction output trees to do an
+<li>How does one utilize the reconstruction output RNTuple to do an
 analysis?</li>
 </ul>
 </div>
@@ -808,7 +808,7 @@ analysis?</li>
 <div class="inner bordered">
 <h3 class="card-title">Objectives</h3>
 <ul>
-<li>Become familiar with methods for reading the trees.</li>
+<li>Become familiar with analysing RNTuples using PODIO.</li>
 <li>Understand how to access truth/particle information.</li>
 <li>Find track efficiency and resolution.</li>
 </ul>
@@ -824,1472 +824,273 @@ techniques to conduct a full analysis of the data. To do so, we
 typically use a script or macro. In this part of the tutorial, we will
 create a script that we can use to do a relatively straightforward
 analysis of our file.</p>
-<div id="callout1" class="callout">
-<div class="callout-square">
-<i class="callout-icon" data-feather="bell"></i>
-</div>
-<span class="callout-header">Callout</span>
-<div class="callout-inner">
-<div class="callout-content">
-<p>Note:</p>
-<ul>
-<li>The <a href="branch-dictionary.html">branch dictionary</a> outlines
-all of the branches we will need to utilise in this section.</li>
-<li>If you want, you can prune the branches you don’t need from the
-input file using the <a href="tree-pruning-script.html">TreePrune.C
-script</a>.</li>
-</ul>
-</div>
-</div>
-</div>
-<section><h2 class="section-heading" id="reading-the-output-trees">Reading the Output Trees<a class="anchor" aria-label="anchor" href="#reading-the-output-trees"></a>
+<section><h2 class="section-heading" id="reading-the-output-rntuple">Reading the Output RNTuple<a class="anchor" aria-label="anchor" href="#reading-the-output-rntuple"></a>
 </h2>
 <hr class="half-width">
-<p>The simulation output trees are “flat” in the sense that there is no
-event class structure embedded within the tree and no additional
+<p>The simulation output RNTuples are “flat” in the sense that there is
+no event class structure embedded within the RNTuple and no additional
 libraries are needed to handle the output. Therefore, the end user can
-simply read the values stored in each branch using whatever
-method/workflow they are most comfortable with. Examples of several
-common methods for reading the trees are provided below. We will see a
-ROOT TTreeReader based example using a ROOT macro and a python/uproot
-based version. There is also an example using the (relatively) new
-RDataFrame class of ROOT. During the tutorial, you should try the
-exercise using whichever language you feel most comfortable with. Five
-different approaches are currently provieded:</p>
-<ul>
-<li>
-<a href="#sample-analysis-with-root-ttreereader-track-efficiency-and-resolution">TTreeReaders</a>
-- ROOT/C based</li>
-<li>
-<a href="#sample-analysis-with-python-uproot-pythonic-method-track-efficiency-and-resolution">Python/Uproot
-- Pythonic</a> - A pythonic based appoach using arrays directly</li>
-<li>
-<a href="#sample-analysis-with-python-uproot-root-pyroot-style-track-efficiency-and-resolution">Python/Uproot
-- ROOT/Pyroot</a> - An approach using Pyroot, halfway house between C
-and python</li>
-<li>
-<a href="#root-rdataframes">ROOT RDataFrames</a> - An approach using
-RDataFrames</li>
-<li>
-<a href="#podio-direct-analysis">PODIO</a> - An approach using the
-Plane Old Data IO (PODIO) approach. Use the flat datastructure
-directly</li>
-</ul></section><section><h2 class="section-heading" id="sample-analysis-with-root-ttreereader-track-efficiency-and-resolution">Sample Analysis with ROOT TTreeReader: Track Efficiency and
-Resolution<a class="anchor" aria-label="anchor" href="#sample-analysis-with-root-ttreereader-track-efficiency-and-resolution"></a>
-</h2>
-<hr class="half-width">
-<p>As a sample exercise to become familiar with the simulation output
-and how to use it in a realistic setting, we will find the tracking
-eficiency and resolution. We will need to access the reconstructed track
-information and the truth particle information and we will have to
-associate the individual tracks and particles to one another.</p>
-<p>Before we begin, we should create a skeleton macro to handle file
-I/O. For the <code>TTreeReader</code> example, we will use a simple ROOT
-macro. Using your favorite text editor, create a file with a name like
-<code>trackAnalysis.C</code> or something similar and copy in the
-following code:</p>
-<div class="codewrapper sourceCode" id="cb1">
-<h3 class="code-label">CPP<i aria-hidden="true" data-feather="chevron-left"></i><i aria-hidden="true" data-feather="chevron-right"></i>
-</h3>
-<pre class="sourceCode cpp" tabindex="0"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" tabindex="-1" aria-label="code-block-1-1"></a><span class="dt">void</span> trackAnalysis<span class="op">(</span>TString infile<span class="op">=</span><span class="st">"path_to_your_simu_file"</span><span class="op">)</span></span>
-<span id="cb1-2"><a href="#cb1-2" tabindex="-1" aria-label="code-block-1-2"></a>  <span class="op">{</span></span>
-<span id="cb1-3"><a href="#cb1-3" tabindex="-1" aria-label="code-block-1-3"></a>    <span class="co">// Set output file for the histograms</span></span>
-<span id="cb1-4"><a href="#cb1-4" tabindex="-1" aria-label="code-block-1-4"></a>    TFile <span class="op">*</span>ofile <span class="op">=</span> TFile<span class="op">::</span>Open<span class="op">(</span><span class="st">"out.hist.root"</span><span class="op">,</span><span class="st">"RECREATE"</span><span class="op">);</span></span>
-<span id="cb1-5"><a href="#cb1-5" tabindex="-1" aria-label="code-block-1-5"></a></span>
-<span id="cb1-6"><a href="#cb1-6" tabindex="-1" aria-label="code-block-1-6"></a>    <span class="co">// Analysis code will go here</span></span>
-<span id="cb1-7"><a href="#cb1-7" tabindex="-1" aria-label="code-block-1-7"></a></span>
-<span id="cb1-8"><a href="#cb1-8" tabindex="-1" aria-label="code-block-1-8"></a>    ofile<span class="op">-&gt;</span>Write<span class="op">();</span> <span class="co">// Write histograms to file</span></span>
-<span id="cb1-9"><a href="#cb1-9" tabindex="-1" aria-label="code-block-1-9"></a>    ofile<span class="op">-&gt;</span>Close<span class="op">();</span> <span class="co">// Close output file</span></span>
-<span id="cb1-10"><a href="#cb1-10" tabindex="-1" aria-label="code-block-1-10"></a>  <span class="op">}</span></span></code></pre>
-</div>
-<p>We will need momentum, generator status, and particle species
-information for the truth particles and momentum information for the
-reconstructed tracks. The reconstructed track information can be
-accessed from two different branches: CentralCKFTrackParameters and
-ReconstructedChargedParticles. We can access these branches using a
-TTreeReaderArray.</p>
-<div id="callout2" class="callout">
-<div class="callout-square">
-<i class="callout-icon" data-feather="bell"></i>
-</div>
-<span class="callout-header">Callout</span>
-<div class="callout-inner">
-<div class="callout-content">
-<p>ROOT TTreeReaderArrays:</p>
-<p>TTreeReader and the associated TTreeReaderArray is a simple interface
-for reading data from a TTree. The class description and examples can be
-seen in <a href="https://root.cern/doc/v630/classTTreeReader.html" class="external-link">the
-ROOT TTreeReader class documentation</a>. To instantiate the reader and
-access values from a given branch (e.g. the MCParticles branch), one
-would use the following calls:</p>
-<div class="codewrapper sourceCode" id="cb2">
-<h3 class="code-label">CPP<i aria-hidden="true" data-feather="chevron-left"></i><i aria-hidden="true" data-feather="chevron-right"></i>
-</h3>
-<pre class="sourceCode cpp" tabindex="0"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" tabindex="-1" aria-label="code-block-2-1"></a><span class="co">// Set up input file chain</span></span>
-<span id="cb2-2"><a href="#cb2-2" tabindex="-1" aria-label="code-block-2-2"></a>TChain <span class="op">*</span>mychain <span class="op">=</span> <span class="kw">new</span> TChain<span class="op">(</span><span class="st">"events"</span><span class="op">);</span></span>
-<span id="cb2-3"><a href="#cb2-3" tabindex="-1" aria-label="code-block-2-3"></a>mychain<span class="op">-&gt;</span>Add<span class="op">(</span>infile<span class="op">);</span></span>
-<span id="cb2-4"><a href="#cb2-4" tabindex="-1" aria-label="code-block-2-4"></a></span>
-<span id="cb2-5"><a href="#cb2-5" tabindex="-1" aria-label="code-block-2-5"></a><span class="co">// Initialize reader</span></span>
-<span id="cb2-6"><a href="#cb2-6" tabindex="-1" aria-label="code-block-2-6"></a>TTreeReader tree_reader<span class="op">(</span>mychain<span class="op">);</span></span>
-<span id="cb2-7"><a href="#cb2-7" tabindex="-1" aria-label="code-block-2-7"></a></span>
-<span id="cb2-8"><a href="#cb2-8" tabindex="-1" aria-label="code-block-2-8"></a><span class="co">// Access whatever data-members you need</span></span>
-<span id="cb2-9"><a href="#cb2-9" tabindex="-1" aria-label="code-block-2-9"></a>TTreeReaderArray<span class="op">&lt;</span><span class="dt">int</span><span class="op">&gt;</span> partGenStat<span class="op">(</span>tree_reader<span class="op">,</span> <span class="st">"MCParticles.generatorStatus"</span><span class="op">);</span></span>
-<span id="cb2-10"><a href="#cb2-10" tabindex="-1" aria-label="code-block-2-10"></a>TTreeReaderArray<span class="op">&lt;</span><span class="dt">float</span><span class="op">&gt;</span> partMomX<span class="op">(</span>tree_reader<span class="op">,</span> <span class="st">"MCParticles.momentum.x"</span><span class="op">);</span></span>
-<span id="cb2-11"><a href="#cb2-11" tabindex="-1" aria-label="code-block-2-11"></a><span class="op">...</span></span></code></pre>
-</div>
-<p>The branches and their members can be viewed by opening a file with
-TBrowser (<code>new TBrowser()</code>) from within ROOT. Once you have
-defined the <code>TTreeReaderArray</code> objects for the data-members
-you want to look at, you can loop over the events and the members within
-that event:</p>
-<div class="codewrapper sourceCode" id="cb3">
-<h3 class="code-label">CPP<i aria-hidden="true" data-feather="chevron-left"></i><i aria-hidden="true" data-feather="chevron-right"></i>
-</h3>
-<pre class="sourceCode cpp" tabindex="0"><code class="sourceCode cpp"><span id="cb3-1"><a href="#cb3-1" tabindex="-1" aria-label="code-block-3-1"></a><span class="cf">while</span><span class="op">(</span>tree_reader<span class="op">.</span>Next<span class="op">())</span> <span class="op">{</span> <span class="co">// Loop over events</span></span>
-<span id="cb3-2"><a href="#cb3-2" tabindex="-1" aria-label="code-block-3-2"></a> <span class="cf">for</span><span class="op">(</span><span class="dt">unsigned</span> <span class="dt">int</span> i<span class="op">=</span><span class="dv">0</span><span class="op">;</span> i<span class="op">&lt;</span>partGenStat<span class="op">.</span>GetSize<span class="op">();</span> i<span class="op">++)</span> <span class="co">// Loop through particles in the event</span></span>
-<span id="cb3-3"><a href="#cb3-3" tabindex="-1" aria-label="code-block-3-3"></a>   <span class="op">{</span></span>
-<span id="cb3-4"><a href="#cb3-4" tabindex="-1" aria-label="code-block-3-4"></a>     <span class="dt">int</span> particleStatus <span class="op">=</span> partGenStat<span class="op">[</span>i<span class="op">];</span> <span class="co">// Access data-members as you would an array</span></span>
-<span id="cb3-5"><a href="#cb3-5" tabindex="-1" aria-label="code-block-3-5"></a>     <span class="dt">float</span> particleXMomentum <span class="op">=</span> partMomX<span class="op">[</span>i<span class="op">];</span> <span class="co">// partMomX should have same number of entries as partGenStat because they are in the same branch</span></span>
-<span id="cb3-6"><a href="#cb3-6" tabindex="-1" aria-label="code-block-3-6"></a>     <span class="op">...</span></span>
-<span id="cb3-7"><a href="#cb3-7" tabindex="-1" aria-label="code-block-3-7"></a>   <span class="op">}</span></span>
-<span id="cb3-8"><a href="#cb3-8" tabindex="-1" aria-label="code-block-3-8"></a><span class="op">}</span></span></code></pre>
-</div>
-<p>All members of the same branch should have the same number of
-entries, so it is sufficient to use any member of the branch to set the
-limit of your loop.</p>
-</div>
-</div>
-</div>
-<p>We will proceed using the ReconstructedChargedParticles branch as
-this will give us a chance to practice using links, copy the following
-lines into your analysis macro.</p>
-<div class="codewrapper sourceCode" id="cb4">
-<h3 class="code-label">CPP<i aria-hidden="true" data-feather="chevron-left"></i><i aria-hidden="true" data-feather="chevron-right"></i>
-</h3>
-<pre class="sourceCode cpp" tabindex="0"><code class="sourceCode cpp"><span id="cb4-1"><a href="#cb4-1" tabindex="-1" aria-label="code-block-4-1"></a><span class="co">// Set up input file chain</span></span>
-<span id="cb4-2"><a href="#cb4-2" tabindex="-1" aria-label="code-block-4-2"></a>TChain <span class="op">*</span>mychain <span class="op">=</span> <span class="kw">new</span> TChain<span class="op">(</span><span class="st">"events"</span><span class="op">);</span></span>
-<span id="cb4-3"><a href="#cb4-3" tabindex="-1" aria-label="code-block-4-3"></a>mychain<span class="op">-&gt;</span>Add<span class="op">(</span>infile<span class="op">);</span></span>
-<span id="cb4-4"><a href="#cb4-4" tabindex="-1" aria-label="code-block-4-4"></a></span>
-<span id="cb4-5"><a href="#cb4-5" tabindex="-1" aria-label="code-block-4-5"></a><span class="co">// Initialize reader</span></span>
-<span id="cb4-6"><a href="#cb4-6" tabindex="-1" aria-label="code-block-4-6"></a>TTreeReader tree_reader<span class="op">(</span>mychain<span class="op">);</span></span>
-<span id="cb4-7"><a href="#cb4-7" tabindex="-1" aria-label="code-block-4-7"></a></span>
-<span id="cb4-8"><a href="#cb4-8" tabindex="-1" aria-label="code-block-4-8"></a><span class="co">// Get Particle Information</span></span>
-<span id="cb4-9"><a href="#cb4-9" tabindex="-1" aria-label="code-block-4-9"></a>TTreeReaderArray<span class="op">&lt;</span><span class="dt">int</span><span class="op">&gt;</span> partGenStat<span class="op">(</span>tree_reader<span class="op">,</span> <span class="st">"MCParticles.generatorStatus"</span><span class="op">);</span></span>
-<span id="cb4-10"><a href="#cb4-10" tabindex="-1" aria-label="code-block-4-10"></a>TTreeReaderArray<span class="op">&lt;</span><span class="dt">double</span><span class="op">&gt;</span> partMomX<span class="op">(</span>tree_reader<span class="op">,</span> <span class="st">"MCParticles.momentum.x"</span><span class="op">);</span></span>
-<span id="cb4-11"><a href="#cb4-11" tabindex="-1" aria-label="code-block-4-11"></a>TTreeReaderArray<span class="op">&lt;</span><span class="dt">double</span><span class="op">&gt;</span> partMomY<span class="op">(</span>tree_reader<span class="op">,</span> <span class="st">"MCParticles.momentum.y"</span><span class="op">);</span></span>
-<span id="cb4-12"><a href="#cb4-12" tabindex="-1" aria-label="code-block-4-12"></a>TTreeReaderArray<span class="op">&lt;</span><span class="dt">double</span><span class="op">&gt;</span> partMomZ<span class="op">(</span>tree_reader<span class="op">,</span> <span class="st">"MCParticles.momentum.z"</span><span class="op">);</span></span>
-<span id="cb4-13"><a href="#cb4-13" tabindex="-1" aria-label="code-block-4-13"></a>TTreeReaderArray<span class="op">&lt;</span><span class="dt">int</span><span class="op">&gt;</span> partPdg<span class="op">(</span>tree_reader<span class="op">,</span> <span class="st">"MCParticles.PDG"</span><span class="op">);</span></span>
-<span id="cb4-14"><a href="#cb4-14" tabindex="-1" aria-label="code-block-4-14"></a></span>
-<span id="cb4-15"><a href="#cb4-15" tabindex="-1" aria-label="code-block-4-15"></a><span class="co">// Get Reconstructed Track Information</span></span>
-<span id="cb4-16"><a href="#cb4-16" tabindex="-1" aria-label="code-block-4-16"></a>TTreeReaderArray<span class="op">&lt;</span><span class="dt">float</span><span class="op">&gt;</span> trackMomX<span class="op">(</span>tree_reader<span class="op">,</span> <span class="st">"ReconstructedChargedParticles.momentum.x"</span><span class="op">);</span></span>
-<span id="cb4-17"><a href="#cb4-17" tabindex="-1" aria-label="code-block-4-17"></a>TTreeReaderArray<span class="op">&lt;</span><span class="dt">float</span><span class="op">&gt;</span> trackMomY<span class="op">(</span>tree_reader<span class="op">,</span> <span class="st">"ReconstructedChargedParticles.momentum.y"</span><span class="op">);</span></span>
-<span id="cb4-18"><a href="#cb4-18" tabindex="-1" aria-label="code-block-4-18"></a>TTreeReaderArray<span class="op">&lt;</span><span class="dt">float</span><span class="op">&gt;</span> trackMomZ<span class="op">(</span>tree_reader<span class="op">,</span> <span class="st">"ReconstructedChargedParticles.momentum.z"</span><span class="op">);</span></span>
-<span id="cb4-19"><a href="#cb4-19" tabindex="-1" aria-label="code-block-4-19"></a></span>
-<span id="cb4-20"><a href="#cb4-20" tabindex="-1" aria-label="code-block-4-20"></a><span class="co">// Get Links Between MCParticles and ReconstructedChargedParticles</span></span>
-<span id="cb4-21"><a href="#cb4-21" tabindex="-1" aria-label="code-block-4-21"></a>TTreeReaderArray<span class="op">&lt;</span><span class="dt">int</span><span class="op">&gt;</span> recoAssoc<span class="op">(</span>tree_reader<span class="op">,</span> <span class="st">"_ReconstructedChargedParticleLinks_from.index"</span><span class="op">);</span></span>
-<span id="cb4-22"><a href="#cb4-22" tabindex="-1" aria-label="code-block-4-22"></a>TTreeReaderArray<span class="op">&lt;</span><span class="dt">int</span><span class="op">&gt;</span> simuAssoc<span class="op">(</span>tree_reader<span class="op">,</span> <span class="st">"_ReconstructedChargedParticleLinks_to.index"</span><span class="op">);</span></span></code></pre>
-</div>
-<p>The last two lines encode the link between a
-ReconstructedChargedParticle and an MCParticle where the matching is
-determined by the EICrecon <a href="https://github.com/eic/EICrecon/tree/main/src/algorithms/reco" class="external-link">reconstruction
-algorithms</a> which generate the ReconstructedChargedParticle
-objects.</p>
-<div id="callout3" class="callout">
-<div class="callout-square">
-<i class="callout-icon" data-feather="bell"></i>
-</div>
-<span class="callout-header">Callout</span>
-<div class="callout-inner">
-<div class="callout-content">
-<p>Compiling ROOT Macros:</p>
-<ul>
-<li>If you are analysing a large number of events, you may wish to
-compile your macro to increase throughput. An example of how you can
-create and compile a root macro is included in the <a href="exercise-scripts.html#compiled-root-scripts">Exercise Scripts
-section</a>.</li>
-</ul>
-</div>
-</div>
-</div>
-<div class="section level3">
-<h3 id="efficiency-analysis">Efficiency Analysis<a class="anchor" aria-label="anchor" href="#efficiency-analysis"></a>
-</h3>
-<div id="callout4" class="callout">
-<div class="callout-square">
-<i class="callout-icon" data-feather="bell"></i>
-</div>
-<span class="callout-header">Callout</span>
-<div class="callout-inner">
-<div class="callout-content">
-<p>Hint: Refer to <a href="exercise-scripts.html#efficiencyanalysisc">the script template</a>
-if you’re having trouble putting things in the right place.</p>
-</div>
-</div>
-</div>
-<p>Now that we have access to the data we need we will begin
-constructing our efficiency plots, starting with efficiency as a
-function of the true particle pseudorapidity. The basic strategy is
-outlined below:</p>
-<ol style="list-style-type: decimal">
-<li>Loop over all events in the file</li>
-<li>Within each event, loop over all stable charged particles</li>
-<li>Identify the ReconstructedChargedParticle (if any) linked to the
-truth particle we are looking at</li>
-<li>Create and fill the necessary histograms</li>
-</ol>
-<p>Here is the code to implement these steps:</p>
-<div class="codewrapper sourceCode" id="cb5">
-<h3 class="code-label">CPP<i aria-hidden="true" data-feather="chevron-left"></i><i aria-hidden="true" data-feather="chevron-right"></i>
-</h3>
-<pre class="sourceCode cpp" tabindex="0"><code class="sourceCode cpp"><span id="cb5-1"><a href="#cb5-1" tabindex="-1" aria-label="code-block-5-1"></a><span class="co">// Define Histograms</span></span>
-<span id="cb5-2"><a href="#cb5-2" tabindex="-1" aria-label="code-block-5-2"></a>TH1D <span class="op">*</span>partEta <span class="op">=</span> <span class="kw">new</span> TH1D<span class="op">(</span><span class="st">"partEta"</span><span class="op">,</span><span class="st">"Eta of Thrown Charged Particles;Eta"</span><span class="op">,</span><span class="dv">100</span><span class="op">,-</span><span class="fl">5.</span><span class="op">,</span><span class="fl">5.</span><span class="op">);</span></span>
-<span id="cb5-3"><a href="#cb5-3" tabindex="-1" aria-label="code-block-5-3"></a>TH1D <span class="op">*</span>matchedPartEta <span class="op">=</span> <span class="kw">new</span> TH1D<span class="op">(</span><span class="st">"matchedPartEta"</span><span class="op">,</span><span class="st">"Eta of Thrown Charged Particles That Have Matching Track"</span><span class="op">,</span><span class="dv">100</span><span class="op">,-</span><span class="fl">5.</span><span class="op">,</span><span class="fl">5.</span><span class="op">);</span></span>
-<span id="cb5-4"><a href="#cb5-4" tabindex="-1" aria-label="code-block-5-4"></a></span>
-<span id="cb5-5"><a href="#cb5-5" tabindex="-1" aria-label="code-block-5-5"></a>TH1D <span class="op">*</span>matchedPartTrackDeltaR <span class="op">=</span> <span class="kw">new</span> TH1D<span class="op">(</span><span class="st">"matchedPartTrackDeltaR"</span><span class="op">,</span><span class="st">"Delta R Between Matching Thrown and Reconstructed Charged Particle"</span><span class="op">,</span><span class="dv">5000</span><span class="op">,</span><span class="fl">0.</span><span class="op">,</span><span class="fl">5.</span><span class="op">);</span></span>
-<span id="cb5-6"><a href="#cb5-6" tabindex="-1" aria-label="code-block-5-6"></a></span>
-<span id="cb5-7"><a href="#cb5-7" tabindex="-1" aria-label="code-block-5-7"></a><span class="cf">while</span><span class="op">(</span>tree_reader<span class="op">.</span>Next<span class="op">())</span> <span class="op">{</span> <span class="co">// Loop over events</span></span>
-<span id="cb5-8"><a href="#cb5-8" tabindex="-1" aria-label="code-block-5-8"></a></span>
-<span id="cb5-9"><a href="#cb5-9" tabindex="-1" aria-label="code-block-5-9"></a>  <span class="cf">for</span><span class="op">(</span><span class="dt">unsigned</span> <span class="dt">int</span> i<span class="op">=</span><span class="dv">0</span><span class="op">;</span> i<span class="op">&lt;</span>partGenStat<span class="op">.</span>GetSize<span class="op">();</span> i<span class="op">++)</span> <span class="co">// Loop over thrown particles</span></span>
-<span id="cb5-10"><a href="#cb5-10" tabindex="-1" aria-label="code-block-5-10"></a>    <span class="op">{</span></span>
-<span id="cb5-11"><a href="#cb5-11" tabindex="-1" aria-label="code-block-5-11"></a>	    <span class="cf">if</span><span class="op">(</span>partGenStat<span class="op">[</span>i<span class="op">]</span> <span class="op">==</span> <span class="dv">1</span><span class="op">)</span> <span class="co">// Select stable thrown particles</span></span>
-<span id="cb5-12"><a href="#cb5-12" tabindex="-1" aria-label="code-block-5-12"></a>	      <span class="op">{</span></span>
-<span id="cb5-13"><a href="#cb5-13" tabindex="-1" aria-label="code-block-5-13"></a>	        <span class="dt">int</span> pdg <span class="op">=</span> TMath<span class="op">::</span>Abs<span class="op">(</span>partPdg<span class="op">[</span>i<span class="op">]);</span></span>
-<span id="cb5-14"><a href="#cb5-14" tabindex="-1" aria-label="code-block-5-14"></a></span>
-<span id="cb5-15"><a href="#cb5-15" tabindex="-1" aria-label="code-block-5-15"></a>	        <span class="cf">if</span><span class="op">(</span>pdg <span class="op">==</span> <span class="dv">11</span> <span class="op">||</span> pdg <span class="op">==</span> <span class="dv">13</span> <span class="op">||</span> pdg <span class="op">==</span> <span class="dv">211</span> <span class="op">||</span> pdg <span class="op">==</span> <span class="dv">321</span> <span class="op">||</span> pdg <span class="op">==</span> <span class="dv">2212</span><span class="op">)</span> <span class="co">// Look at charged particles (electrons, muons, pions, kaons, protons)</span></span>
-<span id="cb5-16"><a href="#cb5-16" tabindex="-1" aria-label="code-block-5-16"></a>	          <span class="op">{</span></span>
-<span id="cb5-17"><a href="#cb5-17" tabindex="-1" aria-label="code-block-5-17"></a>		          TVector3 trueMom<span class="op">(</span>partMomX<span class="op">[</span>i<span class="op">],</span>partMomY<span class="op">[</span>i<span class="op">],</span>partMomZ<span class="op">[</span>i<span class="op">]);</span></span>
-<span id="cb5-18"><a href="#cb5-18" tabindex="-1" aria-label="code-block-5-18"></a></span>
-<span id="cb5-19"><a href="#cb5-19" tabindex="-1" aria-label="code-block-5-19"></a>		          <span class="dt">float</span> trueEta <span class="op">=</span> trueMom<span class="op">.</span>PseudoRapidity<span class="op">();</span></span>
-<span id="cb5-20"><a href="#cb5-20" tabindex="-1" aria-label="code-block-5-20"></a>		          <span class="dt">float</span> truePhi <span class="op">=</span> trueMom<span class="op">.</span>Phi<span class="op">();</span></span>
-<span id="cb5-21"><a href="#cb5-21" tabindex="-1" aria-label="code-block-5-21"></a>	    </span>
-<span id="cb5-22"><a href="#cb5-22" tabindex="-1" aria-label="code-block-5-22"></a>		          partEta<span class="op">-&gt;</span>Fill<span class="op">(</span>trueEta<span class="op">);</span></span>
-<span id="cb5-23"><a href="#cb5-23" tabindex="-1" aria-label="code-block-5-23"></a></span>
-<span id="cb5-24"><a href="#cb5-24" tabindex="-1" aria-label="code-block-5-24"></a>              <span class="co">// Loop over links to find matching ReconstructedChargedParticle</span></span>
-<span id="cb5-25"><a href="#cb5-25" tabindex="-1" aria-label="code-block-5-25"></a>		          <span class="cf">for</span><span class="op">(</span><span class="dt">unsigned</span> <span class="dt">int</span> j<span class="op">=</span><span class="dv">0</span><span class="op">;</span> j<span class="op">&lt;</span>simuAssoc<span class="op">.</span>GetSize<span class="op">();</span> j<span class="op">++)</span></span>
-<span id="cb5-26"><a href="#cb5-26" tabindex="-1" aria-label="code-block-5-26"></a>		            <span class="op">{</span></span>
-<span id="cb5-27"><a href="#cb5-27" tabindex="-1" aria-label="code-block-5-27"></a>		              <span class="cf">if</span><span class="op">(</span>simuAssoc<span class="op">[</span>j<span class="op">]</span> <span class="op">==</span> i<span class="op">)</span> <span class="co">// Find link index matching the index of the thrown particle we are looking at</span></span>
-<span id="cb5-28"><a href="#cb5-28" tabindex="-1" aria-label="code-block-5-28"></a>		                <span class="op">{</span></span>
-<span id="cb5-29"><a href="#cb5-29" tabindex="-1" aria-label="code-block-5-29"></a>			                TVector3 recMom<span class="op">(</span>trackMomX<span class="op">[</span>recoAssoc<span class="op">[</span>j<span class="op">]],</span>trackMomY<span class="op">[</span>recoAssoc<span class="op">[</span>j<span class="op">]],</span>trackMomZ<span class="op">[</span>recoAssoc<span class="op">[</span>j<span class="op">]]);</span> <span class="co">// recoAssoc[j] is the index of the matched ReconstructedChargedParticle</span></span>
-<span id="cb5-30"><a href="#cb5-30" tabindex="-1" aria-label="code-block-5-30"></a></span>
-<span id="cb5-31"><a href="#cb5-31" tabindex="-1" aria-label="code-block-5-31"></a>                      <span class="co">// Check the distance between the thrown and reconstructed particle</span></span>
-<span id="cb5-32"><a href="#cb5-32" tabindex="-1" aria-label="code-block-5-32"></a>			                <span class="dt">float</span> deltaEta <span class="op">=</span> trueEta <span class="op">-</span> recMom<span class="op">.</span>PseudoRapidity<span class="op">();</span></span>
-<span id="cb5-33"><a href="#cb5-33" tabindex="-1" aria-label="code-block-5-33"></a>			                <span class="dt">float</span> deltaPhi <span class="op">=</span> TVector2<span class="op">::</span>Phi_mpi_pi<span class="op">(</span>truePhi <span class="op">-</span> recMom<span class="op">.</span>Phi<span class="op">());</span></span>
-<span id="cb5-34"><a href="#cb5-34" tabindex="-1" aria-label="code-block-5-34"></a>			                <span class="dt">float</span> deltaR <span class="op">=</span> TMath<span class="op">::</span>Sqrt<span class="op">(</span>deltaEta<span class="op">*</span>deltaEta <span class="op">+</span> deltaPhi<span class="op">*</span>deltaPhi<span class="op">);</span></span>
-<span id="cb5-35"><a href="#cb5-35" tabindex="-1" aria-label="code-block-5-35"></a></span>
-<span id="cb5-36"><a href="#cb5-36" tabindex="-1" aria-label="code-block-5-36"></a>			                matchedPartTrackDeltaR<span class="op">-&gt;</span>Fill<span class="op">(</span>deltaR<span class="op">);</span></span>
-<span id="cb5-37"><a href="#cb5-37" tabindex="-1" aria-label="code-block-5-37"></a></span>
-<span id="cb5-38"><a href="#cb5-38" tabindex="-1" aria-label="code-block-5-38"></a>			                matchedPartEta<span class="op">-&gt;</span>Fill<span class="op">(</span>trueEta<span class="op">);</span> <span class="co">// Plot the thrown eta if a matched ReconstructedChargedParticle was found</span></span>
-<span id="cb5-39"><a href="#cb5-39" tabindex="-1" aria-label="code-block-5-39"></a>                    <span class="op">}</span></span>
-<span id="cb5-40"><a href="#cb5-40" tabindex="-1" aria-label="code-block-5-40"></a>                <span class="op">}</span></span>
-<span id="cb5-41"><a href="#cb5-41" tabindex="-1" aria-label="code-block-5-41"></a>            <span class="op">}</span>            </span>
-<span id="cb5-42"><a href="#cb5-42" tabindex="-1" aria-label="code-block-5-42"></a>        <span class="op">}</span></span>
-<span id="cb5-43"><a href="#cb5-43" tabindex="-1" aria-label="code-block-5-43"></a>    <span class="op">}</span></span>
-<span id="cb5-44"><a href="#cb5-44" tabindex="-1" aria-label="code-block-5-44"></a><span class="op">}</span></span></code></pre>
-</div>
-<p>We should now have everything we need to find the track efficiency as
-a function of pseudorapidity. To run the macro and produce an output
-file containing the histograms we defined, simply type
-<code>root -l -q trackAnalysis.C</code>. After the macro runs, you can
-open the root file to inspect the histograms. The efficiency can be
-found by taking the ratio of matchedPartEta over partEta.</p>
-<div id="callout5" class="callout">
-<div class="callout-square">
-<i class="callout-icon" data-feather="bell"></i>
-</div>
-<span class="callout-header">Callout</span>
-<div class="callout-inner">
-<div class="callout-content">
-<p>Question:</p>
-<ul>
-<li>Do the histogram ranges make sense?</li>
-<li>We plot the distance between thrown and reconstructed charged
-partices, does this distribution look reasonable?</li>
-<li>When filling the matchedPartEta histogram (the numerator in our
-efficiency), why do we use again the true thrown eta instead of the
-linked reconstructed eta?</li>
-</ul>
-</div>
-</div>
-</div>
-<div id="exercise" class="callout challenge">
-<div class="callout-square">
-<i class="callout-icon" data-feather="zap"></i>
-</div>
-<span class="callout-header">Challenge</span>
-<div id="exercise" class="callout-inner">
-<h3 class="callout-title">Exercise</h3>
-<div class="callout-content">
-<p>For all <strong>scattered electrons</strong>, <strong>charged
-pions</strong> and <strong>protons</strong> in our events:</p>
-<ul>
-<li>Find the efficiency as a function of particle momentum. Are there
-cuts on any other quantities you should place to get a sensible
-result?</li>
-<li>Find the efficiency for some 2-D correlations: momentum vs eta; phi
-vs eta</li>
-<li>Plot some kinematic distributions (momentum, eta, etc) for all
-ReconstructedChargedParticles, not just those that are linked to a
-thrown particle</li>
-</ul>
-</div>
-</div>
-</div>
-<div id="accordionSolution1" class="accordion challenge-accordion accordion-flush">
-<div class="accordion-item">
-<button class="accordion-button solution-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseSolution1" aria-expanded="false" aria-controls="collapseSolution1">
-  <h4 class="accordion-header" id="headingSolution1"> Show me the solution </h4>
-</button>
-<div id="collapseSolution1" class="accordion-collapse collapse" aria-labelledby="headingSolution1" data-bs-parent="#accordionSolution1">
-<div class="accordion-body">
-<p>Build the efficiency exactly as for eta, but fill
-numerator/denominator histograms in the relevant kinematic variable and
-divide at the end. Select each species by its PDG code (11, 211, 2212)
-and require <code>generatorStatus == 1</code>. A momentum acceptance cut
-is usually needed to avoid dividing by near-empty bins at very low
-momentum. For the 2-D correlations, fill 2-D histograms of the thrown
-quantity (denominator) and the matched-thrown quantity (numerator) and
-divide. See the <a href="exercise-scripts.html#efficiencyanalysisc">efficiency script
-template</a> for a worked version.</p>
-</div>
-</div>
-</div>
-</div>
-</div>
-<div class="section level3">
-<h3 id="resolution-analysis">Resolution Analysis<a class="anchor" aria-label="anchor" href="#resolution-analysis"></a>
-</h3>
-<div id="callout6" class="callout">
-<div class="callout-square">
-<i class="callout-icon" data-feather="bell"></i>
-</div>
-<span class="callout-header">Callout</span>
-<div class="callout-inner">
-<div class="callout-content">
-<p>Hint: Refer to <a href="exercise-scripts.html#resolutionanalysisc">the script template</a>
-if you’re having trouble putting things in the right place.</p>
-</div>
-</div>
-</div>
-<p>Next, we will look at track momentum resolution, that is, how well
-the momentum of the reconstructed track matches that of the thrown
-particle. We should have all of the “infrastructure” we need in place to
-do the analysis, we just need to define the appropriate quantities and
-make the histograms. It only makes sense to define the resolution for
-tracks and particles which are linked with one another, so we will work
-within the loop over links. Define the resolution expression and fill a
-simple histogram:</p>
-<div class="codewrapper sourceCode" id="cb6">
-<h3 class="code-label">CPP<i aria-hidden="true" data-feather="chevron-left"></i><i aria-hidden="true" data-feather="chevron-right"></i>
-</h3>
-<pre class="sourceCode cpp" tabindex="0"><code class="sourceCode cpp"><span id="cb6-1"><a href="#cb6-1" tabindex="-1" aria-label="code-block-6-1"></a>TH1D <span class="op">*</span>trackMomentumRes <span class="op">=</span> <span class="kw">new</span> TH1D<span class="op">(</span><span class="st">"trackMomentumRes"</span><span class="op">,</span><span class="st">"Track Momentum Resolution"</span><span class="op">,</span><span class="dv">2000</span><span class="op">,-</span><span class="fl">10.</span><span class="op">,</span><span class="fl">10.</span><span class="op">);</span></span>
-<span id="cb6-2"><a href="#cb6-2" tabindex="-1" aria-label="code-block-6-2"></a><span class="op">...</span></span>
-<span id="cb6-3"><a href="#cb6-3" tabindex="-1" aria-label="code-block-6-3"></a><span class="co">// Loop over links to find matching ReconstructedChargedParticle</span></span>
-<span id="cb6-4"><a href="#cb6-4" tabindex="-1" aria-label="code-block-6-4"></a><span class="cf">for</span><span class="op">(</span><span class="dt">unsigned</span> <span class="dt">int</span> j<span class="op">=</span><span class="dv">0</span><span class="op">;</span> j<span class="op">&lt;</span>simuAssoc<span class="op">.</span>GetSize<span class="op">();</span> j<span class="op">++)</span></span>
-<span id="cb6-5"><a href="#cb6-5" tabindex="-1" aria-label="code-block-6-5"></a>  <span class="op">{</span></span>
-<span id="cb6-6"><a href="#cb6-6" tabindex="-1" aria-label="code-block-6-6"></a>    <span class="cf">if</span><span class="op">(</span>simuAssoc<span class="op">[</span>j<span class="op">]</span> <span class="op">==</span> i<span class="op">)</span> <span class="co">// Find link index matching the index of the thrown particle we are looking at</span></span>
-<span id="cb6-7"><a href="#cb6-7" tabindex="-1" aria-label="code-block-6-7"></a>      <span class="op">{</span></span>
-<span id="cb6-8"><a href="#cb6-8" tabindex="-1" aria-label="code-block-6-8"></a>        <span class="op">...</span></span>
-<span id="cb6-9"><a href="#cb6-9" tabindex="-1" aria-label="code-block-6-9"></a>        <span class="dt">double</span> momRes <span class="op">=</span> <span class="op">(</span>recMom<span class="op">.</span>Mag<span class="op">()</span> <span class="op">-</span> trueMom<span class="op">.</span>Mag<span class="op">())/</span>trueMom<span class="op">.</span>Mag<span class="op">();</span></span>
-<span id="cb6-10"><a href="#cb6-10" tabindex="-1" aria-label="code-block-6-10"></a></span>
-<span id="cb6-11"><a href="#cb6-11" tabindex="-1" aria-label="code-block-6-11"></a>        trackMomentumRes<span class="op">-&gt;</span>Fill<span class="op">(</span>momRes<span class="op">);</span></span>
-<span id="cb6-12"><a href="#cb6-12" tabindex="-1" aria-label="code-block-6-12"></a>      <span class="op">}</span></span>
-<span id="cb6-13"><a href="#cb6-13" tabindex="-1" aria-label="code-block-6-13"></a>  <span class="op">}</span>  </span></code></pre>
-</div>
-<p>While this plot will give us a sense of what the tracking resolution
-is, we don’t expect the resolution to be constant for all momenta or
-eta. We can get a more complete picture by plotting the resolution as a
-function of different kinematic quantities.</p>
-<div id="exercise-1" class="callout challenge">
-<div class="callout-square">
-<i class="callout-icon" data-feather="zap"></i>
-</div>
-<span class="callout-header">Challenge</span>
-<div id="exercise-1" class="callout-inner">
-<h3 class="callout-title">Exercise</h3>
-<div class="callout-content">
-<p>For all <strong>scattered electrons</strong>, <strong>charged
-pions</strong> and <strong>protons</strong> in our events:</p>
-<ul>
-<li>Make 2-D plots of resolution vs true momentum and vs true
-pseudorapidity.</li>
-</ul>
-</div>
-</div>
-</div>
-<div id="accordionSolution2" class="accordion challenge-accordion accordion-flush">
-<div class="accordion-item">
-<button class="accordion-button solution-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseSolution2" aria-expanded="false" aria-controls="collapseSolution2">
-  <h4 class="accordion-header" id="headingSolution2"> Show me the solution </h4>
-</button>
-<div id="collapseSolution2" class="accordion-collapse collapse" aria-labelledby="headingSolution2" data-bs-parent="#accordionSolution2">
-<div class="accordion-body">
-<p>Inside the link loop, compute
-<code>momRes = (recMom.Mag() - trueMom.Mag())/trueMom.Mag()</code> and
-fill a 2-D histogram with the true momentum (or true pseudorapidity) on
-one axis and <code>momRes</code> on the other, once per matched particle
-of the chosen species. Profiling these 2-D histograms (or taking the
-width of <code>momRes</code> in slices) gives the resolution as a
-function of the kinematic variable. See the <a href="exercise-scripts.html#resolutionanalysisc">resolution script
-template</a>.</p>
-</div>
-</div>
-</div>
-</div>
-<div id="callout7" class="callout">
-<div class="callout-square">
-<i class="callout-icon" data-feather="bell"></i>
-</div>
-<span class="callout-header">Callout</span>
-<div class="callout-inner">
-<div class="callout-content">
-<p>Question:</p>
-<ul>
-<li>Will the histogram ranges for each particle species be the
-same?</li>
-<li>Could we present the resolution values in a more understandable
-way?</li>
-</ul>
-</div>
-</div>
-</div>
-</div>
-</section><section><h2 class="section-heading" id="sample-analysis-with-python-uproot-pythonic-method-track-efficiency-and-resolution">Sample Analysis with Python uproot Pythonic Method: Track Efficiency
-and Resolution<a class="anchor" aria-label="anchor" href="#sample-analysis-with-python-uproot-pythonic-method-track-efficiency-and-resolution"></a>
-</h2>
-<hr class="half-width">
-<div id="callout8" class="callout">
-<div class="callout-square">
-<i class="callout-icon" data-feather="bell"></i>
-</div>
-<span class="callout-header">Callout</span>
-<div class="callout-inner">
-<div class="callout-content">
-<p>For some examples of using uproot to access information in .root
-files, please consult <a href="https://github.com/eic/HSF-India/blob/main/Working_With_Uproot/Working_With_Uproot_Standalone.ipynb" class="external-link">this
-notebook</a> which can be run in Google Collab.</p>
-</div>
-</div>
-</div>
-<p>If you are more familiar with python than you are with C/C++, you
-might find that using a python based root macro is easier for you.
-Outlined below are sample blocks of code for creating and running a
-python based analysis script.</p>
-<p>With python, some tasks become easier, e.g. string manipulation and
-writing to (non ROOT) files.</p>
-<p>Before we begin, we should create a skeleton macro to handle file
-I/O. For this example, we will make a simple python script. Using your
-favourite editor, create a file with a name like
-<code>trackAnalysis.py</code> or something similar and copy in the
-following code:</p>
-<div class="codewrapper sourceCode" id="cb7">
-<h3 class="code-label">PYTHON<i aria-hidden="true" data-feather="chevron-left"></i><i aria-hidden="true" data-feather="chevron-right"></i>
-</h3>
-<pre class="sourceCode python" tabindex="0"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" tabindex="-1" aria-label="code-block-7-1"></a><span class="co">#! /usr/bin/python</span></span>
-<span id="cb7-2"><a href="#cb7-2" tabindex="-1" aria-label="code-block-7-2"></a><span class="co"># Import some relevant packages</span></span>
-<span id="cb7-3"><a href="#cb7-3" tabindex="-1" aria-label="code-block-7-3"></a><span class="im">import</span> uproot <span class="im">as</span> up</span>
-<span id="cb7-4"><a href="#cb7-4" tabindex="-1" aria-label="code-block-7-4"></a><span class="im">import</span> awkward <span class="im">as</span> ak</span>
-<span id="cb7-5"><a href="#cb7-5" tabindex="-1" aria-label="code-block-7-5"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
-<span id="cb7-6"><a href="#cb7-6" tabindex="-1" aria-label="code-block-7-6"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
-<span id="cb7-7"><a href="#cb7-7" tabindex="-1" aria-label="code-block-7-7"></a><span class="im">import</span> matplotlib <span class="im">as</span> mpl</span>
-<span id="cb7-8"><a href="#cb7-8" tabindex="-1" aria-label="code-block-7-8"></a><span class="im">import</span> matplotlib.ticker <span class="im">as</span> ticker</span>
-<span id="cb7-9"><a href="#cb7-9" tabindex="-1" aria-label="code-block-7-9"></a><span class="im">import</span> matplotlib.cm <span class="im">as</span> cm</span>
-<span id="cb7-10"><a href="#cb7-10" tabindex="-1" aria-label="code-block-7-10"></a><span class="im">import</span> matplotlib.pylab <span class="im">as</span> plt</span>
-<span id="cb7-11"><a href="#cb7-11" tabindex="-1" aria-label="code-block-7-11"></a><span class="im">import</span> scipy, vector, os</span>
-<span id="cb7-12"><a href="#cb7-12" tabindex="-1" aria-label="code-block-7-12"></a><span class="im">from</span> XRootD <span class="im">import</span> client</span>
-<span id="cb7-13"><a href="#cb7-13" tabindex="-1" aria-label="code-block-7-13"></a><span class="im">from</span> scipy <span class="im">import</span> stats</span>
-<span id="cb7-14"><a href="#cb7-14" tabindex="-1" aria-label="code-block-7-14"></a><span class="im">from</span> matplotlib <span class="im">import</span> pyplot <span class="im">as</span> plt</span>
-<span id="cb7-15"><a href="#cb7-15" tabindex="-1" aria-label="code-block-7-15"></a><span class="im">from</span> matplotlib.gridspec <span class="im">import</span> GridSpec</span>
-<span id="cb7-16"><a href="#cb7-16" tabindex="-1" aria-label="code-block-7-16"></a><span class="im">from</span> matplotlib <span class="im">import</span> colors <span class="im">as</span> colours</span>
-<span id="cb7-17"><a href="#cb7-17" tabindex="-1" aria-label="code-block-7-17"></a></span>
-<span id="cb7-18"><a href="#cb7-18" tabindex="-1" aria-label="code-block-7-18"></a><span class="co"># Set some matplot lib features</span></span>
-<span id="cb7-19"><a href="#cb7-19" tabindex="-1" aria-label="code-block-7-19"></a>plt.rcParams[<span class="st">'ytick.direction'</span>] <span class="op">=</span> <span class="st">'in'</span></span>
-<span id="cb7-20"><a href="#cb7-20" tabindex="-1" aria-label="code-block-7-20"></a>plt.rcParams[<span class="st">'xtick.direction'</span>] <span class="op">=</span> <span class="st">'in'</span></span>
-<span id="cb7-21"><a href="#cb7-21" tabindex="-1" aria-label="code-block-7-21"></a>plt.rcParams[<span class="st">'xaxis.labellocation'</span>] <span class="op">=</span> <span class="st">'right'</span></span>
-<span id="cb7-22"><a href="#cb7-22" tabindex="-1" aria-label="code-block-7-22"></a>plt.rcParams[<span class="st">'yaxis.labellocation'</span>] <span class="op">=</span> <span class="st">'top'</span></span>
-<span id="cb7-23"><a href="#cb7-23" tabindex="-1" aria-label="code-block-7-23"></a>plt.rcParams[<span class="st">"figure.figsize"</span>] <span class="op">=</span> (<span class="dv">16</span>,<span class="dv">9</span>)</span>
-<span id="cb7-24"><a href="#cb7-24" tabindex="-1" aria-label="code-block-7-24"></a>kP6 <span class="op">=</span> [<span class="st">'#5790fc'</span>,<span class="st">'#f89c20'</span>,<span class="st">'#e42536'</span>,<span class="st">'#964a8b'</span>,<span class="st">'#9c9ca1'</span>,<span class="st">'#7a21dd'</span>] <span class="co"># Set ROOT kP6 colours - see https://root.cern.ch/doc/v636/classTColor.html</span></span>
-<span id="cb7-25"><a href="#cb7-25" tabindex="-1" aria-label="code-block-7-25"></a></span>
-<span id="cb7-26"><a href="#cb7-26" tabindex="-1" aria-label="code-block-7-26"></a><span class="co"># Open our file</span></span>
-<span id="cb7-27"><a href="#cb7-27" tabindex="-1" aria-label="code-block-7-27"></a>fname <span class="op">=</span> <span class="st">"INPUT_FILE.root"</span></span>
-<span id="cb7-28"><a href="#cb7-28" tabindex="-1" aria-label="code-block-7-28"></a><span class="cf">if</span> os.path.isfile(fname):</span>
-<span id="cb7-29"><a href="#cb7-29" tabindex="-1" aria-label="code-block-7-29"></a>    <span class="bu">file</span><span class="op">=</span>up.<span class="bu">open</span>(fname)</span>
-<span id="cb7-30"><a href="#cb7-30" tabindex="-1" aria-label="code-block-7-30"></a><span class="cf">else</span>:</span>
-<span id="cb7-31"><a href="#cb7-31" tabindex="-1" aria-label="code-block-7-31"></a>    <span class="bu">print</span>(<span class="st">"Error opening file - "</span>, fname, <span class="st">" check your fname variable!"</span>)</span>
-<span id="cb7-32"><a href="#cb7-32" tabindex="-1" aria-label="code-block-7-32"></a></span>
-<span id="cb7-33"><a href="#cb7-33" tabindex="-1" aria-label="code-block-7-33"></a><span class="co"># Open the tree</span></span>
-<span id="cb7-34"><a href="#cb7-34" tabindex="-1" aria-label="code-block-7-34"></a>tree <span class="op">=</span> <span class="bu">file</span>[<span class="st">'events'</span>]</span>
-<span id="cb7-35"><a href="#cb7-35" tabindex="-1" aria-label="code-block-7-35"></a></span>
-<span id="cb7-36"><a href="#cb7-36" tabindex="-1" aria-label="code-block-7-36"></a><span class="co"># Convert relevant branches to arrays</span></span>
-<span id="cb7-37"><a href="#cb7-37" tabindex="-1" aria-label="code-block-7-37"></a>MCPartBr <span class="op">=</span> tree[<span class="st">"MCParticles"</span>].arrays()</span>
-<span id="cb7-38"><a href="#cb7-38" tabindex="-1" aria-label="code-block-7-38"></a></span>
-<span id="cb7-39"><a href="#cb7-39" tabindex="-1" aria-label="code-block-7-39"></a><span class="co"># Define some filters</span></span>
-<span id="cb7-40"><a href="#cb7-40" tabindex="-1" aria-label="code-block-7-40"></a></span>
-<span id="cb7-41"><a href="#cb7-41" tabindex="-1" aria-label="code-block-7-41"></a><span class="co"># Use filters to manipulate data</span></span>
-<span id="cb7-42"><a href="#cb7-42" tabindex="-1" aria-label="code-block-7-42"></a></span>
-<span id="cb7-43"><a href="#cb7-43" tabindex="-1" aria-label="code-block-7-43"></a><span class="co"># Create and write some plots</span></span></code></pre>
-</div>
-<p>Make sure you change the input file name to match whatever you saved
-your file as earlier.</p>
-<p>Note that we are using the module uproot to access the data here. See
-<a href="https://masonproffitt.github.io/uproot-tutorial/03-trees/index.html" class="external-link">further
-documentation here</a>. You may also need some of the other included
-packages too.</p>
-<p>We will use uproot a little bit like we use the TTreeReader in the
-other example. We can define the branches we want and assign them to
-arrays with uproot. We can do this via:</p>
-<div class="codewrapper sourceCode" id="cb8">
-<h3 class="code-label">PYTHON<i aria-hidden="true" data-feather="chevron-left"></i><i aria-hidden="true" data-feather="chevron-right"></i>
-</h3>
-<pre class="sourceCode python" tabindex="0"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" tabindex="-1" aria-label="code-block-8-1"></a><span class="co"># Open input file and define branches we want to look at with uproot</span></span>
-<span id="cb8-2"><a href="#cb8-2" tabindex="-1" aria-label="code-block-8-2"></a>fname <span class="op">=</span> <span class="st">"INPUT_FILE.root"</span> <span class="co"># Your file name</span></span>
-<span id="cb8-3"><a href="#cb8-3" tabindex="-1" aria-label="code-block-8-3"></a><span class="bu">file</span><span class="op">=</span>up.<span class="bu">open</span>(fname)</span>
-<span id="cb8-4"><a href="#cb8-4" tabindex="-1" aria-label="code-block-8-4"></a>tree <span class="op">=</span> <span class="bu">file</span>[<span class="st">'events'</span>]</span>
-<span id="cb8-5"><a href="#cb8-5" tabindex="-1" aria-label="code-block-8-5"></a><span class="co"># Convert relevant branches to arrays</span></span>
-<span id="cb8-6"><a href="#cb8-6" tabindex="-1" aria-label="code-block-8-6"></a>MCPartBr <span class="op">=</span> tree[<span class="st">"MCParticles"</span>].arrays()</span>
-<span id="cb8-7"><a href="#cb8-7" tabindex="-1" aria-label="code-block-8-7"></a><span class="co"># If we want, convert a specific branch element to an array</span></span>
-<span id="cb8-8"><a href="#cb8-8" tabindex="-1" aria-label="code-block-8-8"></a>partPdg <span class="op">=</span> tree[<span class="st">"MCParticles.PDG"</span>].array()</span></code></pre>
-</div>
-<p>Uproot effectively takes the information in the tree, and turns it
-into an array. We can then access and manipulate this array in the same
-way that we can with any array in python.</p>
-<div id="callout9" class="callout">
-<div class="callout-square">
-<i class="callout-icon" data-feather="bell"></i>
-</div>
-<span class="callout-header">Callout</span>
-<div class="callout-inner">
-<div class="callout-content">
-<p>Warning: Note that if you are using an older version of uproot
-(v2.x.x), you will need to access the branches slightly differently via
--</p>
-<div class="codewrapper sourceCode" id="cb9">
-<h3 class="code-label">PYTHON<i aria-hidden="true" data-feather="chevron-left"></i><i aria-hidden="true" data-feather="chevron-right"></i>
-</h3>
-<pre class="sourceCode python" tabindex="0"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" tabindex="-1" aria-label="code-block-9-1"></a>partGenStat <span class="op">=</span> tree.array(<span class="st">"MCParticles.generatorStatus"</span>)</span></code></pre>
-</div>
-</div>
-</div>
-</div>
-<p>Once you create your script and add the template code in, you can try
-running it with<code>python3 trackAnalysis.py</code> or
-<code>python trackAnalysis.py</code>. At the moment, it shouldn’t
-<em>do</em> anything, but we can change that!</p>
-<p>Try assigning a quantity to an array, such as the MC particles PDG
-values above and printing some values of that array. Or, perhaps try
-printing the length of that array. We could also quickly make a plot of
-the values with -</p>
-<div class="codewrapper sourceCode" id="cb10">
-<h3 class="code-label">PYTHON<i aria-hidden="true" data-feather="chevron-left"></i><i aria-hidden="true" data-feather="chevron-right"></i>
-</h3>
-<pre class="sourceCode python" tabindex="0"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" tabindex="-1" aria-label="code-block-10-1"></a>plt.hist(ak.flatten(partPdg),alpha<span class="op">=</span><span class="fl">0.75</span>, color<span class="op">=</span>kP6[<span class="dv">0</span>])</span>
-<span id="cb10-2"><a href="#cb10-2" tabindex="-1" aria-label="code-block-10-2"></a>plt.savefig(<span class="st">"TestOut.png"</span>, dpi <span class="op">=</span> (<span class="dv">160</span>))</span>
-<span id="cb10-3"><a href="#cb10-3" tabindex="-1" aria-label="code-block-10-3"></a>plt.clf <span class="co"># Clear figure</span></span></code></pre>
-</div>
-<p>The script should now write out a figure, <code>TestOut.png</code>
-when you run it, showing the MC PDG values of entries in the file.</p>
-<div id="callout10" class="callout">
-<div class="callout-square">
-<i class="callout-icon" data-feather="bell"></i>
-</div>
-<span class="callout-header">Callout</span>
-<div class="callout-inner">
-<div class="callout-content">
-<p>We did not specify a number of bins or a range, so our plot looks a
-bit odd. What might be a useful range and number of bins to use here? We
-can specify our number of bins and our range with -</p>
-<div class="codewrapper sourceCode" id="cb11">
-<h3 class="code-label">PYTHON<i aria-hidden="true" data-feather="chevron-left"></i><i aria-hidden="true" data-feather="chevron-right"></i>
-</h3>
-<pre class="sourceCode python" tabindex="0"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" tabindex="-1" aria-label="code-block-11-1"></a>plt.hist(ak.flatten(partPdg),bins<span class="op">=</span>NBins, <span class="bu">range</span><span class="op">=</span>(X,Y),alpha<span class="op">=</span><span class="fl">0.75</span>, color<span class="op">=</span>kP6[<span class="dv">0</span>])</span></code></pre>
-</div>
-<p>With NBins being our number of bins and X and Y being our min/max
-range - think carefully about these numbers!</p>
-</div>
-</div>
-</div>
-<p>Note that we don’t really need to define individual arrays either, we
-can just directly access the array we want once we’ve converted the
-branch to a series of arrays -</p>
-<div class="codewrapper sourceCode" id="cb12">
-<h3 class="code-label">PYTHON<i aria-hidden="true" data-feather="chevron-left"></i><i aria-hidden="true" data-feather="chevron-right"></i>
-</h3>
-<pre class="sourceCode python" tabindex="0"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" tabindex="-1" aria-label="code-block-12-1"></a>MCPartBr <span class="op">=</span> tree[<span class="st">"MCParticles"</span>].arrays()</span>
-<span id="cb12-2"><a href="#cb12-2" tabindex="-1" aria-label="code-block-12-2"></a>plt.hist(ak.flatten(MCPartBr[<span class="st">"MCParticles.PDG"</span>]),alpha<span class="op">=</span><span class="fl">0.75</span>, color<span class="op">=</span>kP6[<span class="dv">0</span>])</span>
-<span id="cb12-3"><a href="#cb12-3" tabindex="-1" aria-label="code-block-12-3"></a>plt.savefig(<span class="st">"TestOut.png"</span>, dpi <span class="op">=</span> (<span class="dv">160</span>))</span></code></pre>
-</div>
-<div id="callout11" class="callout">
-<div class="callout-square">
-<i class="callout-icon" data-feather="bell"></i>
-</div>
-<span class="callout-header">Callout</span>
-<div class="callout-inner">
-<div class="callout-content">
-<p>Note: Remember to call:</p>
-<div class="codewrapper sourceCode" id="cb13">
-<h3 class="code-label">PYTHON<i aria-hidden="true" data-feather="chevron-left"></i><i aria-hidden="true" data-feather="chevron-right"></i>
-</h3>
-<pre class="sourceCode python" tabindex="0"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" tabindex="-1" aria-label="code-block-13-1"></a>plt.clf() <span class="co"># Clear figure</span></span></code></pre>
-</div>
-<p>After a figure to avoid drawing on the same plot.</p>
-</div>
-</div>
-</div>
-<p>We can also define and apply filters to our arrays as we plot or
-print from them -</p>
-<div class="codewrapper sourceCode" id="cb14">
-<h3 class="code-label">PYTHON<i aria-hidden="true" data-feather="chevron-left"></i><i aria-hidden="true" data-feather="chevron-right"></i>
-</h3>
-<pre class="sourceCode python" tabindex="0"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" tabindex="-1" aria-label="code-block-14-1"></a><span class="co"># We will filter on the particle status. Generator status == 1 corresponds to a stable particle (as opposed to a beam or intermediate particle) that we could detect in our detector. 4 is for beam particles</span></span>
-<span id="cb14-2"><a href="#cb14-2" tabindex="-1" aria-label="code-block-14-2"></a>BoolStable<span class="op">=</span>(MCPartBr[<span class="st">"MCParticles.generatorStatus"</span>]<span class="op">==</span><span class="dv">1</span>) <span class="co"># This filter is actually an array of booleans. Any where the generator status for a particle == 1 will return true</span></span>
-<span id="cb14-3"><a href="#cb14-3" tabindex="-1" aria-label="code-block-14-3"></a>plt.hist(ak.flatten(MCPartBr[<span class="st">"MCParticles.PDG"</span>][BoolStable]),alpha<span class="op">=</span><span class="fl">0.75</span>, color<span class="op">=</span>kP6[<span class="dv">0</span>]) <span class="co"># Apply filter to PDG array as we plot it. Only stable particles will now be plotted</span></span>
-<span id="cb14-4"><a href="#cb14-4" tabindex="-1" aria-label="code-block-14-4"></a>plt.savefig(<span class="st">"TestOut2.png"</span>, dpi <span class="op">=</span> (<span class="dv">160</span>))</span></code></pre>
-</div>
-<p>And we can also combine conditions in our filters -</p>
-<div class="codewrapper sourceCode" id="cb15">
-<h3 class="code-label">PYTHON<i aria-hidden="true" data-feather="chevron-left"></i><i aria-hidden="true" data-feather="chevron-right"></i>
-</h3>
-<pre class="sourceCode python" tabindex="0"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" tabindex="-1" aria-label="code-block-15-1"></a>BoolStablePos<span class="op">=</span>((MCPartBr[<span class="st">"MCParticles.generatorStatus"</span>]<span class="op">==</span><span class="dv">1</span>) <span class="op">&amp;</span> (MCPartBr[<span class="st">"MCParticles.charge"</span>]<span class="op">&gt;</span><span class="dv">0</span>)) <span class="co"># Create a filter to select out stable, positively chrarged particles </span></span>
-<span id="cb15-2"><a href="#cb15-2" tabindex="-1" aria-label="code-block-15-2"></a>plt.hist(ak.flatten(MCPartBr[<span class="st">"MCParticles.PDG"</span>][BoolStablePos]),alpha<span class="op">=</span><span class="fl">0.75</span>, color<span class="op">=</span>kP6[<span class="dv">0</span>]) <span class="co"># Apply filter to PDG array as we plot it. Only stable particles will now be plotted</span></span>
-<span id="cb15-3"><a href="#cb15-3" tabindex="-1" aria-label="code-block-15-3"></a>plt.savefig(<span class="st">"TestOut3.png"</span>, dpi <span class="op">=</span> (<span class="dv">160</span>))</span></code></pre>
-</div>
-<div id="callout12" class="callout">
-<div class="callout-square">
-<i class="callout-icon" data-feather="bell"></i>
-</div>
-<span class="callout-header">Callout</span>
-<div class="callout-inner">
-<div class="callout-content">
-<p>We did not specify a number of bins or a range, so our plot looks a
-bit odd. What might be a useful range and number of bins to use
-here?</p>
-</div>
-</div>
-</div>
-<div class="section level3">
-<h3 id="efficiency-analysis-1">Efficiency Analysis<a class="anchor" aria-label="anchor" href="#efficiency-analysis-1"></a>
-</h3>
-<div id="callout13" class="callout">
-<div class="callout-square">
-<i class="callout-icon" data-feather="bell"></i>
-</div>
-<span class="callout-header">Callout</span>
-<div class="callout-inner">
-<div class="callout-content">
-<p>Hint: Refer to <a href="exercise-scripts.html#pythonic_efficiencyanalysispy">the script
-template</a> if you’re having trouble putting things in the right
-place.</p>
-</div>
-</div>
-</div>
-<p>Our approach here is a bit different to the TTreeReader example, but
-we will still need to utilise our simulation and reconstruction link
-IDs. We can access them via -</p>
-<div class="codewrapper sourceCode" id="cb16">
-<h3 class="code-label">PYTHON<i aria-hidden="true" data-feather="chevron-left"></i><i aria-hidden="true" data-feather="chevron-right"></i>
-</h3>
-<pre class="sourceCode python" tabindex="0"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" tabindex="-1" aria-label="code-block-16-1"></a>RecoAssocRec <span class="op">=</span> tree[<span class="st">'_ReconstructedChargedParticleLinks_from'</span>].arrays()</span>
-<span id="cb16-2"><a href="#cb16-2" tabindex="-1" aria-label="code-block-16-2"></a>RecoAssocSim <span class="op">=</span> tree[<span class="st">'_ReconstructedChargedParticleLinks_to'</span>].arrays()</span>
-<span id="cb16-3"><a href="#cb16-3" tabindex="-1" aria-label="code-block-16-3"></a>RecID<span class="op">=</span>RecoAssocRec[<span class="st">'_ReconstructedChargedParticleLinks_from.index'</span>] <span class="co"># Array of reconstructed IDs</span></span>
-<span id="cb16-4"><a href="#cb16-4" tabindex="-1" aria-label="code-block-16-4"></a>SimID<span class="op">=</span>RecoAssocSim[<span class="st">'_ReconstructedChargedParticleLinks_to.index'</span>] <span class="co"># Array of simulated IDs</span></span></code></pre>
-</div>
-<p>These are arrays of indices which map our simulated data to events
-which have actually been reconstructed in our simulation. We can use
-these to index our arrays and pick out <em>only</em> events where a
-simulated particle has a matching reconstructed particle (OR vice versa,
-where a reconstructed particle has a matching simulated particle). Note
-that when we index by these particles, we also need to make sure any
-filters are also indexed appropriately. E.g.</p>
-<div class="codewrapper sourceCode" id="cb17">
-<h3 class="code-label">PYTHON<i aria-hidden="true" data-feather="chevron-left"></i><i aria-hidden="true" data-feather="chevron-right"></i>
-</h3>
-<pre class="sourceCode python" tabindex="0"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" tabindex="-1" aria-label="code-block-17-1"></a>BoolChargeTrack <span class="op">=</span> ((<span class="bu">abs</span>(MCPartBr[<span class="st">"MCParticles.charge"</span>])<span class="op">!=</span><span class="dv">0</span>) <span class="op">&amp;</span> (MCPartBr[<span class="st">"MCParticles.generatorStatus"</span>]<span class="op">==</span><span class="dv">1</span>)) <span class="co"># A filter to select out charged stable particles in the MC data</span></span></code></pre>
-</div>
-<p>If we apply this filter to an array which has been indexed by the
-Simulation ID, we will run into problems -</p>
-<div class="codewrapper sourceCode" id="cb18">
-<h3 class="code-label">PYTHON<i aria-hidden="true" data-feather="chevron-left"></i><i aria-hidden="true" data-feather="chevron-right"></i>
-</h3>
-<pre class="sourceCode python" tabindex="0"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" tabindex="-1" aria-label="code-block-18-1"></a>BoolChargeTrack <span class="op">=</span> ((<span class="bu">abs</span>(MCPartBr[<span class="st">"MCParticles.charge"</span>])<span class="op">!=</span><span class="dv">0</span>) <span class="op">&amp;</span> (MCPartBr[<span class="st">"MCParticles.generatorStatus"</span>]<span class="op">==</span><span class="dv">1</span>)) <span class="co"># A filter to select out charged stable particles in the MC data</span></span>
-<span id="cb18-2"><a href="#cb18-2" tabindex="-1" aria-label="code-block-18-2"></a>MatchPDG <span class="op">=</span> MCPartBr[<span class="st">"MCParticles.PDG"</span>][SimID] <span class="co"># An array of the MC PDG values for all MC particles with a matching reconstructed particle.</span></span>
-<span id="cb18-3"><a href="#cb18-3" tabindex="-1" aria-label="code-block-18-3"></a><span class="co"># print(MatchPDG[BoolChargeTrack]) # Will return an error, arrays don't match sizing!</span></span></code></pre>
-</div>
-<p>We could either -</p>
-<ol style="list-style-type: decimal">
-<li>Create a new filter which is explicitly indexed by the SimID’s</li>
-<li>Index our previous filter by the SimID as we use it</li>
-</ol>
-<p>Both should return the same answer -</p>
-<div class="codewrapper sourceCode" id="cb19">
-<h3 class="code-label">PYTHON<i aria-hidden="true" data-feather="chevron-left"></i><i aria-hidden="true" data-feather="chevron-right"></i>
-</h3>
-<pre class="sourceCode python" tabindex="0"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" tabindex="-1" aria-label="code-block-19-1"></a><span class="bu">print</span>(MatchPDG[BoolChargeTrack[SimID]]) <span class="co"># Explicitly index our filter by SimID first</span></span>
-<span id="cb19-2"><a href="#cb19-2" tabindex="-1" aria-label="code-block-19-2"></a>BoolChargeTrackMatch <span class="op">=</span> ((<span class="bu">abs</span>(MCPartBr[<span class="st">"MCParticles.charge"</span>][SimID])<span class="op">!=</span><span class="dv">0</span>) <span class="op">&amp;</span> (MCPartBr[<span class="st">"MCParticles.generatorStatus"</span>][SimID]<span class="op">==</span><span class="dv">1</span>)) <span class="co"># A filter to select out charged stable particles in the MC data</span></span>
-<span id="cb19-3"><a href="#cb19-3" tabindex="-1" aria-label="code-block-19-3"></a><span class="bu">print</span>(MatchPDG[BoolChargeTrackMatch]) <span class="co"># Use a newly defined filter which has been indexed by the SimID</span></span></code></pre>
-</div>
-<p>To select out reconstructed particles that have a matching simulated
-particle, we can index by <code>RecID</code> in a similar way.
-<strong>Note that we need to be careful what we conclude from our
-analysis if we match particles in this way. We are “cheating” in the
-sense that we are directly matching the truth to what we reconstruct. We
-cannot do this in a real experiment.</strong></p>
-<p>We may want to group some of our quantities together as vectors for
-easy manipulation. For example, we could create an array of vectors
-corresponding to our charged particles -</p>
-<div class="codewrapper sourceCode" id="cb20">
-<h3 class="code-label">PYTHON<i aria-hidden="true" data-feather="chevron-left"></i><i aria-hidden="true" data-feather="chevron-right"></i>
-</h3>
-<pre class="sourceCode python" tabindex="0"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" tabindex="-1" aria-label="code-block-20-1"></a>MC_Parts <span class="op">=</span> vector.<span class="bu">zip</span>({<span class="st">'px'</span>: MCPartBr[<span class="st">"MCParticles.momentum.x"</span>], <span class="st">'py'</span>: MCPartBr[<span class="st">"MCParticles.momentum.y"</span>], <span class="st">'pz'</span>: MCPartBr[<span class="st">"MCParticles.momentum.z"</span>]})</span></code></pre>
-</div>
-<p>We can filter and index this like any other array. Creating 3 or
-4-vectors in this way is useful as we can then use various functions to
-extract information from our vectors. For example, we can easily get
--</p>
-<ul>
-<li>
-<em>Pseudorapidity</em> - Eta</li>
-<li>
-<em>Polar angle</em> - Theta they make wrt the origin (in the lab
-frame, our bunch crossing point) - <em>Note, this is in radians by
-default</em>
-</li>
-<li>*Transverse momentum - PT</li>
-<li>…</li>
-</ul>
-<div class="codewrapper sourceCode" id="cb21">
-<h3 class="code-label">PYTHON<i aria-hidden="true" data-feather="chevron-left"></i><i aria-hidden="true" data-feather="chevron-right"></i>
-</h3>
-<pre class="sourceCode python" tabindex="0"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" tabindex="-1" aria-label="code-block-21-1"></a><span class="bu">print</span>(MC_Parts.eta)</span>
-<span id="cb21-2"><a href="#cb21-2" tabindex="-1" aria-label="code-block-21-2"></a><span class="bu">print</span>(MC_Parts.theta)</span>
-<span id="cb21-3"><a href="#cb21-3" tabindex="-1" aria-label="code-block-21-3"></a><span class="bu">print</span>(MC_Parts.pt)</span></code></pre>
-</div>
-<p>Now, we can use what we know to determine and plot some simple
-efficiency graphs for our reconstructed data. Efficiency is a measure of
-the probability that we will detect an incident particle. We could
-calculate our efficiency by straightforwardly counting how many
-particles we detect vs how many we “threw”. For example, if we detect 9
-particles and 10 were generated, our efficiency is -</p>
-<p>9/10</p>
-<p>i.e.</p>
-<p>90%</p>
-<p>This might be a useful figure. However, if we are evaluating the
-performance of a detector, it might be useful to consider the efficiency
-as a function of another quantity, for example <em>eta</em> or
-<em>p</em>. What this will tell us is how likely we are to detect
-particles incident on certain areas of the detector (or with a certain
-momentum for instance). We should not really expect these distributions
-to be completely flat.</p>
-<p>In terms of our code, we can straightforwardly determine this by
-dividing some histograms. We can divide histograms via -</p>
-<div class="codewrapper sourceCode" id="cb22">
-<h3 class="code-label">PYTHON<i aria-hidden="true" data-feather="chevron-left"></i><i aria-hidden="true" data-feather="chevron-right"></i>
-</h3>
-<pre class="sourceCode python" tabindex="0"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" tabindex="-1" aria-label="code-block-22-1"></a>RecPartBr <span class="op">=</span> tree[<span class="st">"ReconstructedChargedParticles"</span>].arrays()</span>
-<span id="cb22-2"><a href="#cb22-2" tabindex="-1" aria-label="code-block-22-2"></a>BoolElec<span class="op">=</span>((MCPartBr[<span class="st">"MCParticles.PDG"</span>][SimID]<span class="op">==</span><span class="dv">11</span>) <span class="op">&amp;</span> (MCPartBr[<span class="st">"MCParticles.generatorStatus"</span>][SimID]<span class="op">==</span><span class="dv">1</span>)) <span class="co"># Define a filter to select out electrons which reconstruct in our detector</span></span>
-<span id="cb22-3"><a href="#cb22-3" tabindex="-1" aria-label="code-block-22-3"></a>MCHist <span class="op">=</span> np.histogram(ak.flatten(MCPartBr[<span class="st">"MCParticles.momentum.x"</span>][BoolElec]), bins<span class="op">=</span><span class="dv">100</span>, <span class="bu">range</span><span class="op">=</span>(<span class="dv">0</span>,<span class="dv">25</span>)) <span class="co"># Create a hisogram of x-momenta for MC particles that are electrons</span></span>
-<span id="cb22-4"><a href="#cb22-4" tabindex="-1" aria-label="code-block-22-4"></a>RecHist <span class="op">=</span> np.histogram(ak.flatten(RecPartBr[<span class="st">"ReconstructedChargedParticles.momentum.x"</span>][RecID][BoolElec]), bins<span class="op">=</span><span class="dv">100</span>, <span class="bu">range</span><span class="op">=</span>(<span class="dv">0</span>,<span class="dv">25</span>)) <span class="co"># Create a histogram of reconstructed x-momenta values for particles that are actual MC electrons that have reconstructed</span></span>
-<span id="cb22-5"><a href="#cb22-5" tabindex="-1" aria-label="code-block-22-5"></a><span class="cf">with</span> np.errstate(divide<span class="op">=</span><span class="st">'ignore'</span>):</span>
-<span id="cb22-6"><a href="#cb22-6" tabindex="-1" aria-label="code-block-22-6"></a>    Division <span class="op">=</span> RecHist[<span class="dv">0</span>] <span class="op">/</span> MCHist[<span class="dv">0</span>]</span>
-<span id="cb22-7"><a href="#cb22-7" tabindex="-1" aria-label="code-block-22-7"></a>Division <span class="op">=</span> np.nan_to_num(Division,nan<span class="op">=</span><span class="dv">0</span>, posinf <span class="op">=</span> <span class="dv">0</span>) <span class="co"># Convert any nan or pos inf from /0 (empty bins) to 0</span></span>
-<span id="cb22-8"><a href="#cb22-8" tabindex="-1" aria-label="code-block-22-8"></a>Bin_Edges<span class="op">=</span>MCHist[<span class="dv">1</span>]</span>
-<span id="cb22-9"><a href="#cb22-9" tabindex="-1" aria-label="code-block-22-9"></a>Bars <span class="op">=</span> <span class="fl">0.5</span> <span class="op">*</span> (Bin_Edges[<span class="dv">1</span>:] <span class="op">+</span> Bin_Edges[:<span class="op">-</span><span class="dv">1</span>])</span>
-<span id="cb22-10"><a href="#cb22-10" tabindex="-1" aria-label="code-block-22-10"></a>BarWidth<span class="op">=</span>Bars[<span class="dv">1</span>]<span class="op">-</span>Bars[<span class="dv">0</span>]</span>
-<span id="cb22-11"><a href="#cb22-11" tabindex="-1" aria-label="code-block-22-11"></a>plt.bar(Bars, Division, width<span class="op">=</span>BarWidth, alpha<span class="op">=</span><span class="fl">0.75</span>, color<span class="op">=</span>kP6[<span class="dv">2</span>])</span>
-<span id="cb22-12"><a href="#cb22-12" tabindex="-1" aria-label="code-block-22-12"></a>plt.savefig(<span class="st">"TestOut4.png"</span>, dpi <span class="op">=</span> (<span class="dv">160</span>))</span></code></pre>
-</div>
-<p><strong>Important</strong> - What we have create here is
-<strong>not</strong> our efficiency! We have simply divided the
-<strong>reconstructed</strong> electron P_{X} by its true value for MC
-electrons that have reconstructed in our detector. We used the PDG code
-for electrons, 11, to pick out electrons from our MC particles branch.
-There are a few caveats to actually calculating our efficiency. This
-just demonstrates how we can divide histograms in python.</p>
-<p>For our efficiency. We need to compare our thrown particles of a
-given type to our detected particles of a given type.</p>
-<ul>
-<li>When we do our division, we should do this for the same quantity in
-each case (i.e. compare the true and values to each other).
-<ul>
-<li>How can you select the thrown MC Particles of a specific type?</li>
-<li>How can you select the particles we detected of a specific type?
-<ul>
-<li>Note, this does not mean we need our reconstructed values.</li>
-</ul>
-</li>
-</ul>
-</li>
-</ul>
-<div id="exercise-2" class="callout challenge">
-<div class="callout-square">
-<i class="callout-icon" data-feather="zap"></i>
-</div>
-<span class="callout-header">Challenge</span>
-<div id="exercise-2" class="callout-inner">
-<h3 class="callout-title">Exercise</h3>
-<div class="callout-content">
-<p>For all <strong>scattered electrons</strong>, <strong>charged
-pions</strong> and <strong>protons</strong> in our events:</p>
-<ul>
-<li>Find the efficiency as a function of particle momentum. Are there
-cuts on any other quantities you should place to get a sensible
-result?</li>
-<li>Find the efficiency for some 2-D correlations: momentum vs eta; phi
-vs eta</li>
-<li>Plot some kinematic distributions (momentum, eta, etc) for all
-ReconstructedChargedParticles, not just those that are linked to a
-thrown particle</li>
-</ul>
-</div>
-</div>
-</div>
-<div id="accordionSolution3" class="accordion challenge-accordion accordion-flush">
-<div class="accordion-item">
-<button class="accordion-button solution-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseSolution3" aria-expanded="false" aria-controls="collapseSolution3">
-  <h4 class="accordion-header" id="headingSolution3"> Show me the solution </h4>
-</button>
-<div id="collapseSolution3" class="accordion-collapse collapse" aria-labelledby="headingSolution3" data-bs-parent="#accordionSolution3">
-<div class="accordion-body">
-<p>The denominator is the truth distribution for the chosen species
-(select on <code>MCParticles.PDG</code> and
-<code>generatorStatus == 1</code>, <strong>not</strong> indexed by
-<code>SimID</code>). The numerator is the truth distribution for
-particles that were reconstructed (the same selection, indexed by
-<code>SimID</code>). Dividing these two <code>np.histogram</code>
-outputs bin-by-bin (guarding against divide-by-zero as shown above)
-gives the efficiency in that variable. For the 2-D correlations use
-<code>np.histogram2d</code> for numerator and denominator and divide.
-See the <a href="exercise-scripts.html#pythonic_efficiencyanalysispy">pythonic
-efficiency template</a>.</p>
-</div>
-</div>
-</div>
-</div>
-<div id="callout14" class="callout">
-<div class="callout-square">
-<i class="callout-icon" data-feather="bell"></i>
-</div>
-<span class="callout-header">Callout</span>
-<div class="callout-inner">
-<div class="callout-content">
-<p>Hint: Getting the right arrays here is a bit tricky. We want three
-different things -</p>
-<ul>
-<li>Our MC particles (truth information), regardless of whether we have
-a matching track or not. This is just:
-<ul>
-<li>“MCPartBr[‘MCParticles.QUANTITY’]”[SELECTION_CUTS] - We do not need
-to index this by the SimID</li>
-</ul>
-</li>
-<li>Our MC particles (truth information) that do have a matching
-reconstructed track, we just need to index these by the SimID:
-<ul>
-<li>“MCPartBr[‘MCParticles.QUANTITY’][SimID]” - We can then apply
-selection criteria</li>
-</ul>
-</li>
-<li>The Reconstructed particle information for events which correspond
-to a real MC track, we just need to index these by our RecID:
-<ul>
-<li>“ReconChPartBr[‘ReconstructedChargedParticles.QUANTITY’][RecID]”</li>
-</ul>
-</li>
-</ul>
-</div>
-</div>
-</div>
-<div id="callout15" class="callout">
-<div class="callout-square">
-<i class="callout-icon" data-feather="bell"></i>
-</div>
-<span class="callout-header">Callout</span>
-<div class="callout-inner">
-<div class="callout-content">
-<p>2D Histograms: We can make 2D histograms in python via -</p>
-<div class="codewrapper sourceCode" id="cb23">
-<h3 class="code-label">PYTHON<i aria-hidden="true" data-feather="chevron-left"></i><i aria-hidden="true" data-feather="chevron-right"></i>
-</h3>
-<pre class="sourceCode python" tabindex="0"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" tabindex="-1" aria-label="code-block-23-1"></a>plt.hist2d(np.asarray(ak.flatten(Quantity1)), np.asarray(ak.flatten(Quantity2)), bins<span class="op">=</span>[NBinsX,NBinsY], <span class="bu">range</span><span class="op">=</span>[[XLow,XHigh],[YLow,YHigh]], cmin<span class="op">=</span><span class="dv">1</span>)</span>
-<span id="cb23-2"><a href="#cb23-2" tabindex="-1" aria-label="code-block-23-2"></a>cb <span class="op">=</span> plt.colorbar()</span>
-<span id="cb23-3"><a href="#cb23-3" tabindex="-1" aria-label="code-block-23-3"></a>cb.set_label(<span class="st">'Counts/bin'</span>)</span></code></pre>
-</div>
-<p>We can set titles etc as usual. Simply swap on the bin values and
-ranges, as well as the quantities as needed. Make sure your arrays
-contain equal numbers of entries.</p>
-</div>
-</div>
-</div>
-</div>
-<div class="section level3">
-<h3 id="resolution-analysis-1">Resolution Analysis<a class="anchor" aria-label="anchor" href="#resolution-analysis-1"></a>
-</h3>
-<div id="callout16" class="callout">
-<div class="callout-square">
-<i class="callout-icon" data-feather="bell"></i>
-</div>
-<span class="callout-header">Callout</span>
-<div class="callout-inner">
-<div class="callout-content">
-<p>Hint: Refer to <a href="exercise-scripts.html#pythonic_resolutionanalysispy">the script
-template</a> if you’re having trouble putting things in the right
-place.</p>
-</div>
-</div>
-</div>
-<p>Next, we will look at track momentum resolution. The resolution tells
-us how well we can reconstruct our “true” value. For example. we might
-want to know how well we can determine the energy of our particles. As
-such, we could calculate the energy resolution. Our resolution is simply
--</p>
-<ul>
-<li>(Reconstructed - True)/True</li>
-</ul>
-<p>This is often expressed as a percentage. So, for example, say we
-detect a particle and determine its energy to be 0.95 GeV. In reality,
-the energy was 1 GeV. As such, our energy resolution for this particle
-is -</p>
-<ul>
-<li>0.95-1/1 = -5%</li>
-</ul>
-<p>Let’s see a quick example of this calculation for a a quantity -</p>
-<div class="codewrapper sourceCode" id="cb24">
-<h3 class="code-label">PYTHON<i aria-hidden="true" data-feather="chevron-left"></i><i aria-hidden="true" data-feather="chevron-right"></i>
-</h3>
-<pre class="sourceCode python" tabindex="0"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" tabindex="-1" aria-label="code-block-24-1"></a>ElecMomXRes <span class="op">=</span> ((RecPartBr[<span class="st">"ReconstructedChargedParticles.momentum.x"</span>][RecID][BoolElec]<span class="op">-</span>MCPartBr[<span class="st">"MCParticles.momentum.x"</span>][SimID][BoolElec])<span class="op">/</span>MCPartBr[<span class="st">"MCParticles.momentum.x"</span>][SimID][BoolElec])<span class="op">*</span><span class="dv">100</span> <span class="co"># Multiply by 100 to get this as a %</span></span>
-<span id="cb24-2"><a href="#cb24-2" tabindex="-1" aria-label="code-block-24-2"></a>plt.hist(ak.flatten(ElecMomXRes), bins<span class="op">=</span><span class="dv">50</span>, <span class="bu">range</span><span class="op">=</span>(<span class="op">-</span><span class="dv">25</span>,<span class="dv">25</span>),alpha<span class="op">=</span><span class="fl">0.5</span>, color<span class="op">=</span>kP6[<span class="dv">2</span>])</span>
-<span id="cb24-3"><a href="#cb24-3" tabindex="-1" aria-label="code-block-24-3"></a>plt.savefig(<span class="st">"TestOut5.png"</span>, dpi <span class="op">=</span> (<span class="dv">160</span>))</span></code></pre>
-</div>
-<p>Here we’ve calculated and plotted the X momentum resolution for our
-charged tracks that correspond to true electrons in our sample. Whilst
-this plot will give us a sense of what the tracking resolution is, we
-don’t expect the resolution to be constant for all momenta or eta. We
-can get a more complete picture by plotting the resolution as a function
-of different kinematic quantities.</p>
-<div id="exercise-3" class="callout challenge">
-<div class="callout-square">
-<i class="callout-icon" data-feather="zap"></i>
-</div>
-<span class="callout-header">Challenge</span>
-<div id="exercise-3" class="callout-inner">
-<h3 class="callout-title">Exercise</h3>
-<div class="callout-content">
-<p>For all <strong>scattered electrons</strong>, <strong>charged
-pions</strong> and <strong>protons</strong> in our events:</p>
-<ul>
-<li>Make 2-D plots of resolution vs true momentum and vs true
-pseudorapidity.</li>
-</ul>
-</div>
-</div>
-</div>
-<div id="accordionSolution4" class="accordion challenge-accordion accordion-flush">
-<div class="accordion-item">
-<button class="accordion-button solution-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseSolution4" aria-expanded="false" aria-controls="collapseSolution4">
-  <h4 class="accordion-header" id="headingSolution4"> Show me the solution </h4>
-</button>
-<div id="collapseSolution4" class="accordion-collapse collapse" aria-labelledby="headingSolution4" data-bs-parent="#accordionSolution4">
-<div class="accordion-body">
-<p>Compute the resolution array <code>(reco - true)/true</code> for the
-matched particles of each species (both quantities indexed by
-<code>RecID</code>/<code>SimID</code> and filtered by species), then
-fill a <code>plt.hist2d</code> with the true momentum (or true
-pseudorapidity) on the x-axis and the resolution on the y-axis. Slicing
-the 2-D histogram in x and taking the width of the resolution
-distribution gives the resolution as a function of that variable. See
-the <a href="exercise-scripts.html#pythonic_resolutionanalysispy">pythonic
-resolution template</a>.</p>
-</div>
-</div>
-</div>
-</div>
-<div id="callout17" class="callout">
-<div class="callout-square">
-<i class="callout-icon" data-feather="bell"></i>
-</div>
-<span class="callout-header">Callout</span>
-<div class="callout-inner">
-<div class="callout-content">
-<p>Question:</p>
-<ul>
-<li>Will the histogram ranges for each particle species be the
-same?</li>
-<li>Could we present the resolution values in a more understandable
-way?</li>
-</ul>
-</div>
-</div>
-</div>
-</div>
-</section><section><h2 class="section-heading" id="sample-analysis-with-python-uproot-root-pyroot-style-track-efficiency-and-resolution">Sample Analysis with Python uproot ROOT Pyroot Style: Track
-Efficiency and Resolution<a class="anchor" aria-label="anchor" href="#sample-analysis-with-python-uproot-root-pyroot-style-track-efficiency-and-resolution"></a>
-</h2>
-<hr class="half-width">
-<div id="callout18" class="callout">
-<div class="callout-square">
-<i class="callout-icon" data-feather="bell"></i>
-</div>
-<span class="callout-header">Callout</span>
-<div class="callout-inner">
-<div class="callout-content">
-<p>Comment: Despite using python/uproot, I have written these in a very
-“ROOT”/C way. Uproot converts our branches to arrays, so you can
-manipulate them in various fun ways using more pythonic methods if you
-want. See the previous method for an example of this approach.</p>
-</div>
-</div>
-</div>
-<p>If you are more familiar with python than you are with C/C++, you
-might find that using a python based root macro is easier for you.
-Outlined below are sample blocks of code for creating and running a
-python based analysis script.</p>
-<p>With python, some tasks become easier, e.g. string manipulation and
-writing to (non ROOT) files.</p>
-<p>Before we begin, we should create a skeleton macro to handle file
-I/O. For this example, we will make a simple python script. Using your
-favourite editor, create a file with a name like
-<code>trackAnalysis.py</code> or something similar and copy in the
-following code:</p>
-<div class="codewrapper sourceCode" id="cb25">
-<h3 class="code-label">PYTHON<i aria-hidden="true" data-feather="chevron-left"></i><i aria-hidden="true" data-feather="chevron-right"></i>
-</h3>
-<pre class="sourceCode python" tabindex="0"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" tabindex="-1" aria-label="code-block-25-1"></a><span class="co">#! /usr/bin/python</span></span>
-<span id="cb25-2"><a href="#cb25-2" tabindex="-1" aria-label="code-block-25-2"></a>         </span>
-<span id="cb25-3"><a href="#cb25-3" tabindex="-1" aria-label="code-block-25-3"></a><span class="co">#Import relevant packages</span></span>
-<span id="cb25-4"><a href="#cb25-4" tabindex="-1" aria-label="code-block-25-4"></a><span class="im">import</span> ROOT, math, array                                </span>
-<span id="cb25-5"><a href="#cb25-5" tabindex="-1" aria-label="code-block-25-5"></a><span class="im">from</span> ROOT <span class="im">import</span> TH1F, TH2F, TMath, TTree, TVector3, TVector2</span>
-<span id="cb25-6"><a href="#cb25-6" tabindex="-1" aria-label="code-block-25-6"></a><span class="im">import</span> uproot <span class="im">as</span> up</span>
-<span id="cb25-7"><a href="#cb25-7" tabindex="-1" aria-label="code-block-25-7"></a></span>
-<span id="cb25-8"><a href="#cb25-8" tabindex="-1" aria-label="code-block-25-8"></a><span class="co"># Define and open files</span></span>
-<span id="cb25-9"><a href="#cb25-9" tabindex="-1" aria-label="code-block-25-9"></a>infile<span class="op">=</span><span class="st">"PATH_TO_FILE"</span> </span>
-<span id="cb25-10"><a href="#cb25-10" tabindex="-1" aria-label="code-block-25-10"></a>ofile<span class="op">=</span>ROOT.TFile.Open(<span class="st">"TrackAnalysis_OutPy.root"</span>, <span class="st">"RECREATE"</span>)</span>
-<span id="cb25-11"><a href="#cb25-11" tabindex="-1" aria-label="code-block-25-11"></a></span>
-<span id="cb25-12"><a href="#cb25-12" tabindex="-1" aria-label="code-block-25-12"></a><span class="co"># Open input file and define branches we want to look at with uproot</span></span>
-<span id="cb25-13"><a href="#cb25-13" tabindex="-1" aria-label="code-block-25-13"></a>events_tree <span class="op">=</span> up.<span class="bu">open</span>(infile)[<span class="st">"events"</span>]</span>
-<span id="cb25-14"><a href="#cb25-14" tabindex="-1" aria-label="code-block-25-14"></a></span>
-<span id="cb25-15"><a href="#cb25-15" tabindex="-1" aria-label="code-block-25-15"></a><span class="co"># Define histograms below</span></span>
-<span id="cb25-16"><a href="#cb25-16" tabindex="-1" aria-label="code-block-25-16"></a></span>
-<span id="cb25-17"><a href="#cb25-17" tabindex="-1" aria-label="code-block-25-17"></a><span class="co"># Add main analysis loop(s) below</span></span>
-<span id="cb25-18"><a href="#cb25-18" tabindex="-1" aria-label="code-block-25-18"></a></span>
-<span id="cb25-19"><a href="#cb25-19" tabindex="-1" aria-label="code-block-25-19"></a><span class="co"># Write output histograms to file below                </span></span>
-<span id="cb25-20"><a href="#cb25-20" tabindex="-1" aria-label="code-block-25-20"></a></span>
-<span id="cb25-21"><a href="#cb25-21" tabindex="-1" aria-label="code-block-25-21"></a><span class="co"># Close files</span></span>
-<span id="cb25-22"><a href="#cb25-22" tabindex="-1" aria-label="code-block-25-22"></a>ofile.Close()                    </span></code></pre>
-</div>
-<p>Note that we are using the module uproot to access the data here. See
-<a href="https://masonproffitt.github.io/uproot-tutorial/03-trees/index.html" class="external-link">further
-documentation here</a>. You may also need some of the other included
-packages too.</p>
-<div id="callout19" class="callout">
-<div class="callout-square">
-<i class="callout-icon" data-feather="bell"></i>
-</div>
-<span class="callout-header">Callout</span>
-<div class="callout-inner">
-<div class="callout-content">
-<p>We will use uproot a little bit like we use the TTreeReader in the
-other example. We can define the branches we want and assign them to
-arrays with uproot. We can do this via:</p>
-<div class="codewrapper sourceCode" id="cb26">
-<h3 class="code-label">PYTHON<i aria-hidden="true" data-feather="chevron-left"></i><i aria-hidden="true" data-feather="chevron-right"></i>
-</h3>
-<pre class="sourceCode python" tabindex="0"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" tabindex="-1" aria-label="code-block-26-1"></a><span class="co"># Open input file and define branches we want to look at with uproot</span></span>
-<span id="cb26-2"><a href="#cb26-2" tabindex="-1" aria-label="code-block-26-2"></a>events_tree <span class="op">=</span> up.<span class="bu">open</span>(infile)[<span class="st">"events"</span>]</span>
-<span id="cb26-3"><a href="#cb26-3" tabindex="-1" aria-label="code-block-26-3"></a><span class="co"># Get particle information# Get particle information</span></span>
-<span id="cb26-4"><a href="#cb26-4" tabindex="-1" aria-label="code-block-26-4"></a>partGenStat <span class="op">=</span> events_tree[<span class="st">"MCParticles.generatorStatus"</span>].array()</span>
-<span id="cb26-5"><a href="#cb26-5" tabindex="-1" aria-label="code-block-26-5"></a>partMomX <span class="op">=</span> events_tree[<span class="st">"MCP articles.momentum.x"</span>].array() </span>
-<span id="cb26-6"><a href="#cb26-6" tabindex="-1" aria-label="code-block-26-6"></a>partMomY <span class="op">=</span> events_tree[<span class="st">"MCParticles.momentum.y"</span>].array()</span>
-<span id="cb26-7"><a href="#cb26-7" tabindex="-1" aria-label="code-block-26-7"></a>partMomZ <span class="op">=</span> events_tree[<span class="st">"MCParticles.momentum.z"</span>].array()</span>
-<span id="cb26-8"><a href="#cb26-8" tabindex="-1" aria-label="code-block-26-8"></a>partPdg <span class="op">=</span> events_tree[<span class="st">"MCParticles.PDG"</span>].array()</span>
-<span id="cb26-9"><a href="#cb26-9" tabindex="-1" aria-label="code-block-26-9"></a></span>
-<span id="cb26-10"><a href="#cb26-10" tabindex="-1" aria-label="code-block-26-10"></a><span class="co"># Get reconstructed track information</span></span>
-<span id="cb26-11"><a href="#cb26-11" tabindex="-1" aria-label="code-block-26-11"></a>trackMomX <span class="op">=</span> events_tree[<span class="st">"ReconstructedChargedParticles.momentum.x"</span>].array()</span>
-<span id="cb26-12"><a href="#cb26-12" tabindex="-1" aria-label="code-block-26-12"></a>trackMomY <span class="op">=</span> events_tree[<span class="st">"ReconstructedChargedParticles.momentum.y"</span>].array()</span>
-<span id="cb26-13"><a href="#cb26-13" tabindex="-1" aria-label="code-block-26-13"></a>trackMomZ <span class="op">=</span> events_tree[<span class="st">"ReconstructedChargedParticles.momentum.z"</span>].array()</span>
-<span id="cb26-14"><a href="#cb26-14" tabindex="-1" aria-label="code-block-26-14"></a> ...</span></code></pre>
-</div>
-<p>We can then access them as an array in a loop -</p>
-<div class="codewrapper sourceCode" id="cb27">
-<h3 class="code-label">PYTHON<i aria-hidden="true" data-feather="chevron-left"></i><i aria-hidden="true" data-feather="chevron-right"></i>
-</h3>
-<pre class="sourceCode python" tabindex="0"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" tabindex="-1" aria-label="code-block-27-1"></a><span class="co"># Add main analysis loop(s) below</span></span>
-<span id="cb27-2"><a href="#cb27-2" tabindex="-1" aria-label="code-block-27-2"></a><span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">0</span>, <span class="bu">len</span>(partGenStat)): <span class="co"># Loop over all events</span></span>
-<span id="cb27-3"><a href="#cb27-3" tabindex="-1" aria-label="code-block-27-3"></a>    <span class="cf">for</span> j <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">0</span>, <span class="bu">len</span>(partGenStat[i])): <span class="co"># Loop over all thrown particles</span></span>
-<span id="cb27-4"><a href="#cb27-4" tabindex="-1" aria-label="code-block-27-4"></a>        <span class="cf">if</span> partGenStat[i][j] <span class="op">==</span> <span class="dv">1</span>: <span class="co"># Select stable particles</span></span>
-<span id="cb27-5"><a href="#cb27-5" tabindex="-1" aria-label="code-block-27-5"></a>            pdg <span class="op">=</span> <span class="bu">abs</span>(partPdg[i][j]) <span class="co"># Get PDG for each stable particle</span></span>
-<span id="cb27-6"><a href="#cb27-6" tabindex="-1" aria-label="code-block-27-6"></a>            ...</span></code></pre>
-</div>
-<p>Uproot effectively takes the information in the tree, and turns it
-into an array. We can then access and manipulate this array in the same
-way that we can with any array in python.</p>
-<p>Note that if you are using an older version of uproot (v2.x.x), you
-will need to access the branches slightly differently via -</p>
-<div class="codewrapper sourceCode" id="cb28">
-<h3 class="code-label">PYTHON<i aria-hidden="true" data-feather="chevron-left"></i><i aria-hidden="true" data-feather="chevron-right"></i>
-</h3>
-<pre class="sourceCode python" tabindex="0"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" tabindex="-1" aria-label="code-block-28-1"></a>partGenStat <span class="op">=</span> events_tree.array(<span class="st">"MCParticles.generatorStatus"</span>)</span></code></pre>
-</div>
-</div>
-</div>
-</div>
-<p>You can run this file with <code>python3 trackAnalysis.py</code>. It
-should open your file and create an empty output root file as specified.
-We will add histograms to this script and fill them in the next
-step.</p>
-<p>Note that depending upon your setup,
-<code>python trackAnalysis.py</code> may work too.</p>
-<div class="section level3">
-<h3 id="efficiency-analysis-2">Efficiency Analysis<a class="anchor" aria-label="anchor" href="#efficiency-analysis-2"></a>
-</h3>
-<div id="callout20" class="callout">
-<div class="callout-square">
-<i class="callout-icon" data-feather="bell"></i>
-</div>
-<span class="callout-header">Callout</span>
-<div class="callout-inner">
-<div class="callout-content">
-<p>Hint: Refer to <a href="exercise-scripts.html#efficiencyanalysispy">the script
-template</a> if you’re having trouble putting things in the right
-place.</p>
-</div>
-</div>
-</div>
-<p>As with the ROOT TTreeReader example, we will find the tracking
-eficiency and resolution. We will need to access the reconstructed track
-information and the truth particle information and we will have to
-associate the individual tracks and particles to one another.</p>
-<p>The basic strategy is the same:</p>
-<ol style="list-style-type: decimal">
-<li>Loop over all events in the file</li>
-<li>Within each event, loop over all stable charged particles</li>
-<li>Identify the ReconstructedChargedParticle (if any) linked to the
-truth particle we are looking at</li>
-<li>Create and fill the necessary histograms</li>
-</ol>
-<p>Here is the sample code to implement these steps:</p>
-<div class="codewrapper sourceCode" id="cb29">
-<h3 class="code-label">PYTHON<i aria-hidden="true" data-feather="chevron-left"></i><i aria-hidden="true" data-feather="chevron-right"></i>
-</h3>
-<pre class="sourceCode python" tabindex="0"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" tabindex="-1" aria-label="code-block-29-1"></a><span class="co"># Get assocations between MCParticles and ReconstructedChargedParticles</span></span>
-<span id="cb29-2"><a href="#cb29-2" tabindex="-1" aria-label="code-block-29-2"></a>recoAssoc <span class="op">=</span> events_tree[<span class="st">"_ReconstructedChargedParticleLinks_from.index"</span>].array()</span>
-<span id="cb29-3"><a href="#cb29-3" tabindex="-1" aria-label="code-block-29-3"></a>simuAssoc <span class="op">=</span> events_tree[<span class="st">"_ReconstructedChargedParticleLinks_to.index"</span>].array()</span>
-<span id="cb29-4"><a href="#cb29-4" tabindex="-1" aria-label="code-block-29-4"></a></span>
-<span id="cb29-5"><a href="#cb29-5" tabindex="-1" aria-label="code-block-29-5"></a><span class="co"># Define histograms below</span></span>
-<span id="cb29-6"><a href="#cb29-6" tabindex="-1" aria-label="code-block-29-6"></a>partEta <span class="op">=</span> ROOT.TH1D(<span class="st">"partEta"</span>,<span class="st">"Eta of Thrown Charged Particles;Eta"</span>,<span class="dv">100</span>, <span class="op">-</span><span class="dv">5</span> ,<span class="dv">5</span> )</span>
-<span id="cb29-7"><a href="#cb29-7" tabindex="-1" aria-label="code-block-29-7"></a>matchedPartEta <span class="op">=</span> ROOT.TH1D(<span class="st">"matchedPartEta"</span>,<span class="st">"Eta of Thrown Charged Particles That Have Matching Track"</span>, <span class="dv">100</span>, <span class="op">-</span><span class="dv">5</span> ,<span class="dv">5</span>)<span class="op">;</span></span>
-<span id="cb29-8"><a href="#cb29-8" tabindex="-1" aria-label="code-block-29-8"></a>matchedPartTrackDeltaR <span class="op">=</span> ROOT.TH1D(<span class="st">"matchedPartTrackDeltaR"</span>,<span class="st">"Delta R Between Matching Thrown and Reconstructed Charge Particle"</span>, <span class="dv">5000</span>, <span class="dv">0</span>, <span class="dv">5</span>)<span class="op">;</span></span>
-<span id="cb29-9"><a href="#cb29-9" tabindex="-1" aria-label="code-block-29-9"></a></span>
-<span id="cb29-10"><a href="#cb29-10" tabindex="-1" aria-label="code-block-29-10"></a><span class="co"># Add main analysis loop(s) below</span></span>
-<span id="cb29-11"><a href="#cb29-11" tabindex="-1" aria-label="code-block-29-11"></a><span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">0</span>, <span class="bu">len</span>(partGenStat)): <span class="co"># Loop over all events</span></span>
-<span id="cb29-12"><a href="#cb29-12" tabindex="-1" aria-label="code-block-29-12"></a>    <span class="cf">for</span> j <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">0</span>, <span class="bu">len</span>(partGenStat[i])): <span class="co"># Loop over all thrown particles</span></span>
-<span id="cb29-13"><a href="#cb29-13" tabindex="-1" aria-label="code-block-29-13"></a>        <span class="cf">if</span> partGenStat[i][j] <span class="op">==</span> <span class="dv">1</span>: <span class="co"># Select stable particles</span></span>
-<span id="cb29-14"><a href="#cb29-14" tabindex="-1" aria-label="code-block-29-14"></a>            pdg <span class="op">=</span> <span class="bu">abs</span>(partPdg[i][j]) <span class="co"># Get PDG for each stable particle</span></span>
-<span id="cb29-15"><a href="#cb29-15" tabindex="-1" aria-label="code-block-29-15"></a>            <span class="cf">if</span>(pdg <span class="op">==</span> <span class="dv">11</span> <span class="kw">or</span> pdg <span class="op">==</span> <span class="dv">13</span> <span class="kw">or</span> pdg <span class="op">==</span> <span class="dv">211</span> <span class="kw">or</span> pdg <span class="op">==</span> <span class="dv">321</span> <span class="kw">or</span> pdg <span class="op">==</span> <span class="dv">2212</span>):</span>
-<span id="cb29-16"><a href="#cb29-16" tabindex="-1" aria-label="code-block-29-16"></a>                trueMom <span class="op">=</span> ROOT.TVector3(partMomX[i][j], partMomY[i][j], partMomZ[i][j])</span>
-<span id="cb29-17"><a href="#cb29-17" tabindex="-1" aria-label="code-block-29-17"></a>                trueEta <span class="op">=</span> trueMom.PseudoRapidity()</span>
-<span id="cb29-18"><a href="#cb29-18" tabindex="-1" aria-label="code-block-29-18"></a>                truePhi <span class="op">=</span> trueMom.Phi()</span>
-<span id="cb29-19"><a href="#cb29-19" tabindex="-1" aria-label="code-block-29-19"></a>                partEta.Fill(trueEta)</span>
-<span id="cb29-20"><a href="#cb29-20" tabindex="-1" aria-label="code-block-29-20"></a>                <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">0</span>,<span class="bu">len</span>(simuAssoc[i])): <span class="co"># Loop over links to find matching ReconstructedChargedParticle</span></span>
-<span id="cb29-21"><a href="#cb29-21" tabindex="-1" aria-label="code-block-29-21"></a>                    <span class="cf">if</span> (simuAssoc[i][k] <span class="op">==</span> j):</span>
-<span id="cb29-22"><a href="#cb29-22" tabindex="-1" aria-label="code-block-29-22"></a>                        recMom <span class="op">=</span> ROOT.TVector3(trackMomX[i][recoAssoc[i][k]], trackMomY[i][recoAssoc[i][k]], trackMomZ[i][recoAssoc[i][k]])</span>
-<span id="cb29-23"><a href="#cb29-23" tabindex="-1" aria-label="code-block-29-23"></a>                        deltaEta <span class="op">=</span> trueEta <span class="op">-</span> recMom.PseudoRapidity()</span>
-<span id="cb29-24"><a href="#cb29-24" tabindex="-1" aria-label="code-block-29-24"></a>                        deltaPhi <span class="op">=</span> TVector2. Phi_mpi_pi(truePhi <span class="op">-</span> recMom.Phi())</span>
-<span id="cb29-25"><a href="#cb29-25" tabindex="-1" aria-label="code-block-29-25"></a>                        deltaR <span class="op">=</span> math.sqrt((deltaEta<span class="op">*</span>deltaEta) <span class="op">+</span> (deltaPhi<span class="op">*</span>deltaPhi))</span>
-<span id="cb29-26"><a href="#cb29-26" tabindex="-1" aria-label="code-block-29-26"></a>                        matchedPartEta.Fill(trueEta)</span>
-<span id="cb29-27"><a href="#cb29-27" tabindex="-1" aria-label="code-block-29-27"></a>                        matchedPartTrackDeltaR.Fill(deltaR)</span>
-<span id="cb29-28"><a href="#cb29-28" tabindex="-1" aria-label="code-block-29-28"></a>                        </span>
-<span id="cb29-29"><a href="#cb29-29" tabindex="-1" aria-label="code-block-29-29"></a><span class="co"># Write output histograms to file below</span></span>
-<span id="cb29-30"><a href="#cb29-30" tabindex="-1" aria-label="code-block-29-30"></a>partEta.Write()</span>
-<span id="cb29-31"><a href="#cb29-31" tabindex="-1" aria-label="code-block-29-31"></a>matchedPartEta.Write()</span>
-<span id="cb29-32"><a href="#cb29-32" tabindex="-1" aria-label="code-block-29-32"></a>matchedPartTrackDeltaR.Write()</span>
-<span id="cb29-33"><a href="#cb29-33" tabindex="-1" aria-label="code-block-29-33"></a></span>
-<span id="cb29-34"><a href="#cb29-34" tabindex="-1" aria-label="code-block-29-34"></a><span class="co"># Close files</span></span>
-<span id="cb29-35"><a href="#cb29-35" tabindex="-1" aria-label="code-block-29-35"></a>ofile.Close()</span></code></pre>
-</div>
-<p>Insert this block of code appropriately. We should now have
-everything we need to find the track efficiency as a function of
-pseudorapidity. Run the script with `python3 trackAnalysis.py``. This
-should produce a root file with a few histograms in place. The
-efficiency can be found by taking the ratio of matchedPartEta over
-partEta.</p>
-<div id="callout21" class="callout">
-<div class="callout-square">
-<i class="callout-icon" data-feather="bell"></i>
-</div>
-<span class="callout-header">Callout</span>
-<div class="callout-inner">
-<div class="callout-content">
-<p>Question:</p>
-<ul>
-<li>Do the hisotgram ranges make sense?</li>
-<li>We plot the distance between thrown and reconstructed charged
-partices, does this distribution look reasonable?</li>
-<li>When filling the matchedPartEta histogram (the numerator in our
-efficiency), why do we use again the true thrown eta instead of the
-linked reconstructed eta?</li>
-</ul>
-</div>
-</div>
-</div>
-<div id="exercise-4" class="callout challenge">
-<div class="callout-square">
-<i class="callout-icon" data-feather="zap"></i>
-</div>
-<span class="callout-header">Challenge</span>
-<div id="exercise-4" class="callout-inner">
-<h3 class="callout-title">Exercise</h3>
-<div class="callout-content">
-<p>For all <strong>scattered electrons</strong>, <strong>charged
-pions</strong> and <strong>protons</strong> in our events:</p>
-<ul>
-<li>Find the efficiency as a function of particle momentum. Are there
-cuts on any other quantities you should place to get a sensible
-result?</li>
-<li>Find the efficiency for some 2-D correlations: momentum vs eta; phi
-vs eta</li>
-<li>Plot some kinematic distributions (momentum, eta, etc) for all
-ReconstructedChargedParticles, not just those that are linked to a
-thrown particle</li>
-</ul>
-</div>
-</div>
-</div>
-<div id="accordionSolution5" class="accordion challenge-accordion accordion-flush">
-<div class="accordion-item">
-<button class="accordion-button solution-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseSolution5" aria-expanded="false" aria-controls="collapseSolution5">
-  <h4 class="accordion-header" id="headingSolution5"> Show me the solution </h4>
-</button>
-<div id="collapseSolution5" class="accordion-collapse collapse" aria-labelledby="headingSolution5" data-bs-parent="#accordionSolution5">
-<div class="accordion-body">
-<p>As in the TTreeReader example, fill a denominator histogram with the
-thrown quantity for each species and a numerator histogram with the same
-quantity only for particles that have a matching track (found via the
-link loop), then divide with <code>TH1::Divide</code> (or
-<code>TH2::Divide</code> for the 2-D correlations). Select species by
-PDG code and require <code>generatorStatus == 1</code>, and apply a
-momentum cut to avoid unstable low-statistics bins. See the <a href="exercise-scripts.html#efficiencyanalysispy">Pyroot efficiency
-template</a>.</p>
-</div>
-</div>
-</div>
-</div>
-</div>
-<div class="section level3">
-<h3 id="resolution-analysis-2">Resolution Analysis<a class="anchor" aria-label="anchor" href="#resolution-analysis-2"></a>
-</h3>
-<div id="callout22" class="callout">
-<div class="callout-square">
-<i class="callout-icon" data-feather="bell"></i>
-</div>
-<span class="callout-header">Callout</span>
-<div class="callout-inner">
-<div class="callout-content">
-<p>Hint: Refer to <a href="exercise-scripts.html#resolutionanalysispy">the script
-template</a> if you’re having trouble putting things in the right
-place.</p>
-</div>
-</div>
-</div>
-<p>Next, we will look at track momentum resolution, that is, how well
-the momentum of the reconstructed track matches that of the thrown
-particle. We should have all of the “infrastructure” we need in place to
-do the analysis, we just need to define the appropriate quantities and
-make the histograms. It only makes sense to define the resolution for
-tracks and particles which are linked with one another, so we will work
-within the loop over links. Define the resolution expression and fill a
-simple histogram by inserting this block of code appropriately:</p>
-<div class="codewrapper sourceCode" id="cb30">
-<h3 class="code-label">PYTHON<i aria-hidden="true" data-feather="chevron-left"></i><i aria-hidden="true" data-feather="chevron-right"></i>
-</h3>
-<pre class="sourceCode python" tabindex="0"><code class="sourceCode python"><span id="cb30-1"><a href="#cb30-1" tabindex="-1" aria-label="code-block-30-1"></a>trackMomentumRes <span class="op">=</span> ROOT.TH1D(<span class="st">"trackMomentumRes"</span>,<span class="st">"Track Momentum Resolution"</span>,<span class="dv">2000</span>,<span class="op">-</span><span class="fl">10.</span>,<span class="fl">10.</span>)<span class="op">;</span></span>
-<span id="cb30-2"><a href="#cb30-2" tabindex="-1" aria-label="code-block-30-2"></a>...</span>
-<span id="cb30-3"><a href="#cb30-3" tabindex="-1" aria-label="code-block-30-3"></a>                <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">0</span>,<span class="bu">len</span>(simuAssoc[i])): <span class="co"># Loop over links to find matching ReconstructedChargedParticle</span></span>
-<span id="cb30-4"><a href="#cb30-4" tabindex="-1" aria-label="code-block-30-4"></a>                    <span class="cf">if</span> (simuAssoc[i][k] <span class="op">==</span> j):</span>
-<span id="cb30-5"><a href="#cb30-5" tabindex="-1" aria-label="code-block-30-5"></a>                        recMom <span class="op">=</span> ROOT.TVector3(trackMomX[i][recoAssoc[i][k]], trackMomY[i][recoAssoc[i][k]], trackMomZ[i][recoAssoc[i][k]])</span>
-<span id="cb30-6"><a href="#cb30-6" tabindex="-1" aria-label="code-block-30-6"></a>                        momRes <span class="op">=</span> (recMom.Mag() <span class="op">-</span> trueMom.Mag())<span class="op">/</span>trueMom.Mag()</span>
-<span id="cb30-7"><a href="#cb30-7" tabindex="-1" aria-label="code-block-30-7"></a></span>
-<span id="cb30-8"><a href="#cb30-8" tabindex="-1" aria-label="code-block-30-8"></a>                        trackMomentumRes.Fill(momRes)</span></code></pre>
-</div>
-<p>Remember to write this histogram to the output file too! While this
-plot will give us a sense of what the tracking resolution is, we don’t
-expect the resolution to be constant for all momenta or eta. We can get
-a more complete picture by plotting the resolution as a function of
-different kinematic quantities.</p>
-<div id="exercise-5" class="callout challenge">
-<div class="callout-square">
-<i class="callout-icon" data-feather="zap"></i>
-</div>
-<span class="callout-header">Challenge</span>
-<div id="exercise-5" class="callout-inner">
-<h3 class="callout-title">Exercise</h3>
-<div class="callout-content">
-<p>For all <strong>scattered electrons</strong>, <strong>charged
-pions</strong> and <strong>protons</strong> in our events:</p>
-<ul>
-<li>Make 2-D plots of resolution vs true momentum and vs true
-pseudorapidity.</li>
-</ul>
-</div>
-</div>
-</div>
-<div id="accordionSolution6" class="accordion challenge-accordion accordion-flush">
-<div class="accordion-item">
-<button class="accordion-button solution-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseSolution6" aria-expanded="false" aria-controls="collapseSolution6">
-  <h4 class="accordion-header" id="headingSolution6"> Show me the solution </h4>
-</button>
-<div id="collapseSolution6" class="accordion-collapse collapse" aria-labelledby="headingSolution6" data-bs-parent="#accordionSolution6">
-<div class="accordion-body">
-<p>Within the link loop, compute
-<code>momRes = (recMom.Mag() - trueMom.Mag())/trueMom.Mag()</code> for
-the matched particle and fill a <code>TH2D</code> with the true momentum
-(or true pseudorapidity) on one axis and <code>momRes</code> on the
-other, once per species. A <code>TProfile</code> or slice-by-slice fit
-of the 2-D histogram then gives the resolution as a function of the
-kinematic variable. See the <a href="exercise-scripts.html#resolutionanalysispy">Pyroot resolution
-template</a>.</p>
-</div>
-</div>
-</div>
-</div>
-<div id="callout23" class="callout">
-<div class="callout-square">
-<i class="callout-icon" data-feather="bell"></i>
-</div>
-<span class="callout-header">Callout</span>
-<div class="callout-inner">
-<div class="callout-content">
-<p>Question:</p>
-<ul>
-<li>Will the histogram ranges for each particle species be the
-same?</li>
-<li>Could we present the resolution values in a more understandable
-way?</li>
-</ul>
-</div>
-</div>
-</div>
-</div>
-</section><section><h2 class="section-heading" id="root-rdataframes">ROOT RDataFrames<a class="anchor" aria-label="anchor" href="#root-rdataframes"></a>
-</h2>
-<hr class="half-width">
-<div id="callout24" class="callout">
-<div class="callout-square">
-<i class="callout-icon" data-feather="bell"></i>
-</div>
-<span class="callout-header">Callout</span>
-<div class="callout-inner">
-<div class="callout-content">
-<p>Note:</p>
-<ul>
-<li>This method does actually need you to be within eic-shell (or
-somewhere else with the correct EDM4hep/EDM4eic libraries
-installed).</li>
-</ul>
-</div>
-</div>
-</div>
-<p>Newer versions of root, such as the version in eic-shell, have access
-to a relatively new class, <a href="https://root.cern/doc/master/classROOT_1_1RDataFrame.html" class="external-link">RDataFrames</a>.
-These are similar to pythonic data frame style structures that you may
-be familiar with. Some people are moving towards utilising RDataFrames
-in their analysis. If you are more familiar with working with data
-frames, you may wish to investigate these further.</p>
-<p>Included below is a quick script from <a href="https://github.com/simonge/EIC_Analysis/blob/main/Analysis-Tutorial/EfficiencyAnalysisRDF.C" class="external-link">Simon
-Gardner</a> that utilises RDataFrames to analyse a data file. Copy the
-following into a new file called <code>EfficiencyAnalysisRDF.C</code>
--</p>
-<div class="codewrapper sourceCode" id="cb31">
-<h3 class="code-label">CPP<i aria-hidden="true" data-feather="chevron-left"></i><i aria-hidden="true" data-feather="chevron-right"></i>
-</h3>
-<pre class="sourceCode cpp" tabindex="0"><code class="sourceCode cpp"><span id="cb31-1"><a href="#cb31-1" tabindex="-1" aria-label="code-block-31-1"></a><span class="pp">#include </span><span class="im">&lt;edm4hep/utils/vector_utils.h&gt;</span></span>
-<span id="cb31-2"><a href="#cb31-2" tabindex="-1" aria-label="code-block-31-2"></a><span class="pp">#include </span><span class="im">&lt;edm4hep/MCParticle.h&gt;</span></span>
-<span id="cb31-3"><a href="#cb31-3" tabindex="-1" aria-label="code-block-31-3"></a><span class="pp">#include </span><span class="im">&lt;edm4eic/ReconstructedParticle.h&gt;</span></span>
-<span id="cb31-4"><a href="#cb31-4" tabindex="-1" aria-label="code-block-31-4"></a><span class="pp">#include </span><span class="im">&lt;ROOT/RDataFrame.hxx&gt;</span></span>
-<span id="cb31-5"><a href="#cb31-5" tabindex="-1" aria-label="code-block-31-5"></a><span class="pp">#include </span><span class="im">&lt;ROOT/RVec.hxx&gt;</span></span>
-<span id="cb31-6"><a href="#cb31-6" tabindex="-1" aria-label="code-block-31-6"></a><span class="pp">#include </span><span class="im">&lt;TFile.h&gt;</span></span>
-<span id="cb31-7"><a href="#cb31-7" tabindex="-1" aria-label="code-block-31-7"></a></span>
-<span id="cb31-8"><a href="#cb31-8" tabindex="-1" aria-label="code-block-31-8"></a><span class="co">// Define aliases for the data types </span></span>
-<span id="cb31-9"><a href="#cb31-9" tabindex="-1" aria-label="code-block-31-9"></a><span class="kw">using</span> MCP <span class="op">=</span> edm4hep<span class="op">::</span>MCParticleData<span class="op">;</span></span>
-<span id="cb31-10"><a href="#cb31-10" tabindex="-1" aria-label="code-block-31-10"></a><span class="kw">using</span> RecoP <span class="op">=</span> edm4eic<span class="op">::</span>ReconstructedParticleData<span class="op">;</span></span>
-<span id="cb31-11"><a href="#cb31-11" tabindex="-1" aria-label="code-block-31-11"></a></span>
-<span id="cb31-12"><a href="#cb31-12" tabindex="-1" aria-label="code-block-31-12"></a><span class="co">// Define function to vectorize the edm4hep::utils methods</span></span>
-<span id="cb31-13"><a href="#cb31-13" tabindex="-1" aria-label="code-block-31-13"></a><span class="kw">template</span> <span class="op">&lt;</span><span class="kw">typename</span> T<span class="op">&gt;</span></span>
-<span id="cb31-14"><a href="#cb31-14" tabindex="-1" aria-label="code-block-31-14"></a><span class="kw">auto</span> getEta <span class="op">=</span> <span class="op">[](</span>ROOT<span class="op">::</span>VecOps<span class="op">::</span>RVec<span class="op">&lt;</span>T<span class="op">&gt;</span> momenta<span class="op">)</span> <span class="op">{</span></span>
-<span id="cb31-15"><a href="#cb31-15" tabindex="-1" aria-label="code-block-31-15"></a>  <span class="cf">return</span> ROOT<span class="op">::</span>VecOps<span class="op">::</span>Map<span class="op">(</span>momenta<span class="op">,</span> <span class="op">[](</span><span class="at">const</span> T<span class="op">&amp;</span> p<span class="op">)</span> <span class="op">{</span> <span class="cf">return</span> edm4hep<span class="op">::</span>utils<span class="op">::</span>eta<span class="op">(</span>p<span class="op">.</span>momentum<span class="op">);</span> <span class="op">});</span></span>
-<span id="cb31-16"><a href="#cb31-16" tabindex="-1" aria-label="code-block-31-16"></a><span class="op">};</span></span>
-<span id="cb31-17"><a href="#cb31-17" tabindex="-1" aria-label="code-block-31-17"></a></span>
-<span id="cb31-18"><a href="#cb31-18" tabindex="-1" aria-label="code-block-31-18"></a><span class="kw">template</span> <span class="op">&lt;</span><span class="kw">typename</span> T<span class="op">&gt;</span></span>
-<span id="cb31-19"><a href="#cb31-19" tabindex="-1" aria-label="code-block-31-19"></a><span class="kw">auto</span> getPhi <span class="op">=</span> <span class="op">[](</span>ROOT<span class="op">::</span>VecOps<span class="op">::</span>RVec<span class="op">&lt;</span>T<span class="op">&gt;</span> momenta<span class="op">)</span> <span class="op">{</span></span>
-<span id="cb31-20"><a href="#cb31-20" tabindex="-1" aria-label="code-block-31-20"></a>  <span class="cf">return</span> ROOT<span class="op">::</span>VecOps<span class="op">::</span>Map<span class="op">(</span>momenta<span class="op">,</span> <span class="op">[](</span><span class="at">const</span> T<span class="op">&amp;</span> p<span class="op">)</span> <span class="op">{</span> <span class="cf">return</span> edm4hep<span class="op">::</span>utils<span class="op">::</span>angleAzimuthal<span class="op">(</span>p<span class="op">.</span>momentum<span class="op">);</span> <span class="op">});</span></span>
-<span id="cb31-21"><a href="#cb31-21" tabindex="-1" aria-label="code-block-31-21"></a><span class="op">};</span></span>
-<span id="cb31-22"><a href="#cb31-22" tabindex="-1" aria-label="code-block-31-22"></a></span>
-<span id="cb31-23"><a href="#cb31-23" tabindex="-1" aria-label="code-block-31-23"></a><span class="co">// Define the function to perform the efficiency analysis</span></span>
-<span id="cb31-24"><a href="#cb31-24" tabindex="-1" aria-label="code-block-31-24"></a><span class="dt">void</span> EfficiencyAnalysisRDF<span class="op">(</span>TString infile<span class="op">=</span><span class="st">"PATH_TO_FILE"</span><span class="op">){</span></span>
-<span id="cb31-25"><a href="#cb31-25" tabindex="-1" aria-label="code-block-31-25"></a>   </span>
-<span id="cb31-26"><a href="#cb31-26" tabindex="-1" aria-label="code-block-31-26"></a>  <span class="co">// Set up input file </span></span>
-<span id="cb31-27"><a href="#cb31-27" tabindex="-1" aria-label="code-block-31-27"></a>  ROOT<span class="op">::</span>RDataFrame df<span class="op">(</span><span class="st">"events"</span><span class="op">,</span> infile<span class="op">);</span></span>
-<span id="cb31-28"><a href="#cb31-28" tabindex="-1" aria-label="code-block-31-28"></a></span>
-<span id="cb31-29"><a href="#cb31-29" tabindex="-1" aria-label="code-block-31-29"></a>  <span class="co">// Define new dataframe node with additional columns</span></span>
-<span id="cb31-30"><a href="#cb31-30" tabindex="-1" aria-label="code-block-31-30"></a>  <span class="kw">auto</span> df1 <span class="op">=</span>  df<span class="op">.</span>Define<span class="op">(</span><span class="st">"statusFilter"</span><span class="op">,</span>  <span class="st">"MCParticles.generatorStatus == 1"</span>    <span class="op">)</span></span>
-<span id="cb31-31"><a href="#cb31-31" tabindex="-1" aria-label="code-block-31-31"></a>                <span class="op">.</span>Define<span class="op">(</span><span class="st">"absPDG"</span><span class="op">,</span>        <span class="st">"abs(MCParticles.PDG)"</span>                <span class="op">)</span></span>
-<span id="cb31-32"><a href="#cb31-32" tabindex="-1" aria-label="code-block-31-32"></a>                <span class="op">.</span>Define<span class="op">(</span><span class="st">"pdgFilter"</span><span class="op">,</span>     <span class="st">"absPDG == 11 || absPDG == 13 || absPDG == 211 || absPDG == 321 || absPDG == 2212"</span><span class="op">)</span></span>
-<span id="cb31-33"><a href="#cb31-33" tabindex="-1" aria-label="code-block-31-33"></a>                <span class="op">.</span>Define<span class="op">(</span><span class="st">"particleFilter"</span><span class="op">,</span><span class="st">"statusFilter &amp;&amp; pdgFilter"</span>           <span class="op">)</span></span>
-<span id="cb31-34"><a href="#cb31-34" tabindex="-1" aria-label="code-block-31-34"></a>                <span class="op">.</span>Define<span class="op">(</span><span class="st">"filtMCParts"</span><span class="op">,</span>   <span class="st">"MCParticles[particleFilter]"</span>         <span class="op">)</span></span>
-<span id="cb31-35"><a href="#cb31-35" tabindex="-1" aria-label="code-block-31-35"></a>                <span class="op">.</span>Define<span class="op">(</span><span class="st">"assoFilter"</span><span class="op">,</span>    <span class="st">"Take(particleFilter,_ReconstructedChargedParticleLinks_to.index)"</span><span class="op">)</span> <span class="co">// In case any of the linked particles happen to not be charged</span></span>
-<span id="cb31-36"><a href="#cb31-36" tabindex="-1" aria-label="code-block-31-36"></a>                <span class="op">.</span>Define<span class="op">(</span><span class="st">"assoMCParts"</span><span class="op">,</span>   <span class="st">"Take(MCParticles,_ReconstructedChargedParticleLinks_to.index)[assoFilter]"</span><span class="op">)</span></span>
-<span id="cb31-37"><a href="#cb31-37" tabindex="-1" aria-label="code-block-31-37"></a>                <span class="op">.</span>Define<span class="op">(</span><span class="st">"assoRecParts"</span><span class="op">,</span>  <span class="st">"Take(ReconstructedChargedParticles,_ReconstructedChargedParticleLinks_from.index)[assoFilter]"</span><span class="op">)</span></span>
-<span id="cb31-38"><a href="#cb31-38" tabindex="-1" aria-label="code-block-31-38"></a>                <span class="op">.</span>Define<span class="op">(</span><span class="st">"filtMCEta"</span><span class="op">,</span>     getEta<span class="op">&lt;</span>MCP<span class="op">&gt;</span>   <span class="op">,</span> <span class="op">{</span><span class="st">"filtMCParts"</span><span class="op">}</span> <span class="op">)</span></span>
-<span id="cb31-39"><a href="#cb31-39" tabindex="-1" aria-label="code-block-31-39"></a>                <span class="op">.</span>Define<span class="op">(</span><span class="st">"filtMCPhi"</span><span class="op">,</span>     getPhi<span class="op">&lt;</span>MCP<span class="op">&gt;</span>   <span class="op">,</span> <span class="op">{</span><span class="st">"filtMCParts"</span><span class="op">}</span> <span class="op">)</span></span>
-<span id="cb31-40"><a href="#cb31-40" tabindex="-1" aria-label="code-block-31-40"></a>                <span class="op">.</span>Define<span class="op">(</span><span class="st">"accoMCEta"</span><span class="op">,</span>     getEta<span class="op">&lt;</span>MCP<span class="op">&gt;</span>   <span class="op">,</span> <span class="op">{</span><span class="st">"assoMCParts"</span><span class="op">}</span> <span class="op">)</span></span>
-<span id="cb31-41"><a href="#cb31-41" tabindex="-1" aria-label="code-block-31-41"></a>                <span class="op">.</span>Define<span class="op">(</span><span class="st">"accoMCPhi"</span><span class="op">,</span>     getPhi<span class="op">&lt;</span>MCP<span class="op">&gt;</span>   <span class="op">,</span> <span class="op">{</span><span class="st">"assoMCParts"</span><span class="op">}</span> <span class="op">)</span></span>
-<span id="cb31-42"><a href="#cb31-42" tabindex="-1" aria-label="code-block-31-42"></a>                <span class="op">.</span>Define<span class="op">(</span><span class="st">"assoRecEta"</span><span class="op">,</span>    getEta<span class="op">&lt;</span>RecoP<span class="op">&gt;</span> <span class="op">,</span> <span class="op">{</span><span class="st">"assoRecParts"</span><span class="op">})</span></span>
-<span id="cb31-43"><a href="#cb31-43" tabindex="-1" aria-label="code-block-31-43"></a>                <span class="op">.</span>Define<span class="op">(</span><span class="st">"assoRecPhi"</span><span class="op">,</span>    getPhi<span class="op">&lt;</span>RecoP<span class="op">&gt;</span> <span class="op">,</span> <span class="op">{</span><span class="st">"assoRecParts"</span><span class="op">})</span></span>
-<span id="cb31-44"><a href="#cb31-44" tabindex="-1" aria-label="code-block-31-44"></a>                <span class="op">.</span>Define<span class="op">(</span><span class="st">"deltaR"</span><span class="op">,</span>        <span class="st">"ROOT::VecOps::DeltaR(assoRecEta, accoMCEta, assoRecPhi, accoMCPhi)"</span><span class="op">);</span></span>
-<span id="cb31-45"><a href="#cb31-45" tabindex="-1" aria-label="code-block-31-45"></a></span>
-<span id="cb31-46"><a href="#cb31-46" tabindex="-1" aria-label="code-block-31-46"></a>  <span class="co">// Define histograms</span></span>
-<span id="cb31-47"><a href="#cb31-47" tabindex="-1" aria-label="code-block-31-47"></a>  <span class="kw">auto</span> partEta                <span class="op">=</span> df1<span class="op">.</span>Histo1D<span class="op">({</span><span class="st">"partEta"</span><span class="op">,</span><span class="st">"Eta of Thrown Charged Particles;Eta"</span><span class="op">,</span><span class="dv">100</span><span class="op">,-</span><span class="fl">5.</span><span class="op">,</span><span class="fl">5.</span><span class="op">},</span><span class="st">"filtMCEta"</span><span class="op">);</span></span>
-<span id="cb31-48"><a href="#cb31-48" tabindex="-1" aria-label="code-block-31-48"></a>  <span class="kw">auto</span> matchedPartEta         <span class="op">=</span> df1<span class="op">.</span>Histo1D<span class="op">({</span><span class="st">"matchedPartEta"</span><span class="op">,</span><span class="st">"Eta of Thrown Charged Particles That Have Matching Track"</span><span class="op">,</span><span class="dv">100</span><span class="op">,-</span><span class="fl">5.</span><span class="op">,</span><span class="fl">5.</span><span class="op">},</span><span class="st">"accoMCEta"</span><span class="op">);</span></span>
-<span id="cb31-49"><a href="#cb31-49" tabindex="-1" aria-label="code-block-31-49"></a>  <span class="kw">auto</span> matchedPartTrackDeltaR <span class="op">=</span> df1<span class="op">.</span>Histo1D<span class="op">({</span><span class="st">"matchedPartTrackDeltaR"</span><span class="op">,</span><span class="st">"Delta R Between Matching Thrown and Reconstructed Charged Particle"</span><span class="op">,</span><span class="dv">5000</span><span class="op">,</span><span class="fl">0.</span><span class="op">,</span><span class="fl">5.</span><span class="op">},</span><span class="st">"deltaR"</span><span class="op">);</span></span>
-<span id="cb31-50"><a href="#cb31-50" tabindex="-1" aria-label="code-block-31-50"></a></span>
-<span id="cb31-51"><a href="#cb31-51" tabindex="-1" aria-label="code-block-31-51"></a>  <span class="co">// Write histograms to file</span></span>
-<span id="cb31-52"><a href="#cb31-52" tabindex="-1" aria-label="code-block-31-52"></a>  TFile <span class="op">*</span>ofile <span class="op">=</span> TFile<span class="op">::</span>Open<span class="op">(</span><span class="st">"EfficiencyAnalysis_Out_RDF.root"</span><span class="op">,</span><span class="st">"RECREATE"</span><span class="op">);</span></span>
-<span id="cb31-53"><a href="#cb31-53" tabindex="-1" aria-label="code-block-31-53"></a></span>
-<span id="cb31-54"><a href="#cb31-54" tabindex="-1" aria-label="code-block-31-54"></a>  <span class="co">// Booked Define and Histo1D lazy actions are only performed here</span></span>
-<span id="cb31-55"><a href="#cb31-55" tabindex="-1" aria-label="code-block-31-55"></a>  partEta<span class="op">-&gt;</span>Write<span class="op">();</span></span>
-<span id="cb31-56"><a href="#cb31-56" tabindex="-1" aria-label="code-block-31-56"></a>  matchedPartEta<span class="op">-&gt;</span>Write<span class="op">();</span></span>
-<span id="cb31-57"><a href="#cb31-57" tabindex="-1" aria-label="code-block-31-57"></a>  matchedPartTrackDeltaR<span class="op">-&gt;</span>Write<span class="op">();</span></span>
-<span id="cb31-58"><a href="#cb31-58" tabindex="-1" aria-label="code-block-31-58"></a>      </span>
-<span id="cb31-59"><a href="#cb31-59" tabindex="-1" aria-label="code-block-31-59"></a>  ofile<span class="op">-&gt;</span>Close<span class="op">();</span> <span class="co">// Close output file</span></span>
-<span id="cb31-60"><a href="#cb31-60" tabindex="-1" aria-label="code-block-31-60"></a><span class="op">}</span></span></code></pre>
-</div>
-<div id="callout25" class="callout">
-<div class="callout-square">
-<i class="callout-icon" data-feather="bell"></i>
-</div>
-<span class="callout-header">Callout</span>
-<div class="callout-inner">
-<div class="callout-content">
-<p>Note:</p>
-<ul>
-<li>You will need to run this script with the command
-<code>root -l -q EfficiencyAnalysisRDF.C++</code>, within eic-shell (or
-somewhere else with the correct EDM4hep/EDM4eic libraries
-installed).</li>
-<li>Remember to put in the correct file path.</li>
-</ul>
-</div>
-</div>
-</div>
-<p>If you like, you can try completing the exercises using this example
-to start from.</p>
-</section><section><h2 class="section-heading" id="podio-direct-analysis">PODIO Direct Analysis<a class="anchor" aria-label="anchor" href="#podio-direct-analysis"></a>
-</h2>
-<hr class="half-width">
-<p>If you want to avoid ROOT entirely, you can analyse the PODIO files
-directly in a variety of ways.</p>
-<p>See <a href="https://indico.cern.ch/event/1343984/contributions/5908856/attachments/2842958/4970156/2024-04-23%20-%20Examples%20for%20Data%20Model%20Usage.pdf" class="external-link">Wouter’s
-example use cases</a> from 23/04/24. Wouter shows a few ways in which
-the PODIO file can be accessed and analysed directly.</p>
-<p><strong>As of March 2026, a full example and version of this method
-will be provided in the near future.</strong></p>
+simply read the values stored in each collection using whatever
+method/workflow they are most comfortable with. In this tutorial, we
+will explore an approach using PODIO (Plain Old Data I/O). This uses the
+flat data structure directly.</p>
+<!---
+
+## Sample Analysis with ROOT TTreeReader: Track Efficiency and Resolution
+
+As a sample exercise to become familiar with the simulation output and how to use it in a realistic setting, we will find the tracking eficiency and resolution. We will need to access the reconstructed track information and the truth particle information and we will have to associate the individual tracks and particles to one another.
+
+Before we begin, we should create a skeleton macro to handle file I/O. For the `TTreeReader` example, we will use a simple ROOT macro. Using your favorite text editor, create a file with a name like `trackAnalysis.C` or something similar and copy in the following code:
+
+```c++
+void trackAnalysis(TString infile="path_to_your_simu_file")
+  {
+    // Set output file for the histograms
+    TFile *ofile = TFile::Open("out.hist.root","RECREATE");
+
+    // Analysis code will go here
+
+    ofile->Write(); // Write histograms to file
+    ofile->Close(); // Close output file
+  }
+```
+
+We will need momentum, generator status, and particle species information for the truth particles and momentum information for the reconstructed tracks. The reconstructed track information can be accessed from two different branches: CentralCKFTrackParameters and ReconstructedChargedParticles. We can access these branches using a TTreeReaderArray.
+
+::::::::::::::::::::::::::::::::::::::::::::: callout
+
+ROOT TTreeReaderArrays:
+
+TTreeReader and the associated TTreeReaderArray is a simple interface for reading data from a TTree. The class description and examples can be seen in [the ROOT TTreeReader class documentation](https://root.cern/doc/v630/classTTreeReader.html). To instantiate the reader and access values from a given branch (e.g. the MCParticles branch), one would use the following calls:
+
+```c++
+// Set up input file chain
+TChain *mychain = new TChain("events");
+mychain->Add(infile);
+
+// Initialize reader
+TTreeReader tree_reader(mychain);
+
+// Access whatever data-members you need
+TTreeReaderArray<int> partGenStat(tree_reader, "MCParticles.generatorStatus");
+TTreeReaderArray<float> partMomX(tree_reader, "MCParticles.momentum.x");
+...
+```
+
+The branches and their members can be viewed by opening a file with TBrowser (`new TBrowser()`) from within ROOT. Once you have defined the `TTreeReaderArray` objects for the data-members you want to look at, you can loop over the events and the members within that event:
+
+```c++
+while(tree_reader.Next()) { // Loop over events
+ for(unsigned int i=0; i<partGenStat.GetSize(); i++) // Loop through particles in the event
+   {
+     int particleStatus = partGenStat[i]; // Access data-members as you would an array
+     float particleXMomentum = partMomX[i]; // partMomX should have same number of entries as partGenStat because they are in the same branch
+     ...
+   }
+}
+```
+
+All members of the same branch should have the same number of entries, so it is sufficient to use any member of the branch to set the limit of your loop.
+
+:::::::::::::::::::::::::::::::::::::::::::::
+
+We will proceed using the ReconstructedChargedParticles branch as this will give us a chance to practice using links, copy the following lines into your analysis macro.
+
+```c++
+// Set up input file chain
+TChain *mychain = new TChain("events");
+mychain->Add(infile);
+
+// Initialize reader
+TTreeReader tree_reader(mychain);
+
+// Get Particle Information
+TTreeReaderArray<int> partGenStat(tree_reader, "MCParticles.generatorStatus");
+TTreeReaderArray<double> partMomX(tree_reader, "MCParticles.momentum.x");
+TTreeReaderArray<double> partMomY(tree_reader, "MCParticles.momentum.y");
+TTreeReaderArray<double> partMomZ(tree_reader, "MCParticles.momentum.z");
+TTreeReaderArray<int> partPdg(tree_reader, "MCParticles.PDG");
+
+// Get Reconstructed Track Information
+TTreeReaderArray<float> trackMomX(tree_reader, "ReconstructedChargedParticles.momentum.x");
+TTreeReaderArray<float> trackMomY(tree_reader, "ReconstructedChargedParticles.momentum.y");
+TTreeReaderArray<float> trackMomZ(tree_reader, "ReconstructedChargedParticles.momentum.z");
+
+// Get Links Between MCParticles and ReconstructedChargedParticles
+TTreeReaderArray<int> recoAssoc(tree_reader, "_ReconstructedChargedParticleLinks_from.index");
+TTreeReaderArray<int> simuAssoc(tree_reader, "_ReconstructedChargedParticleLinks_to.index");
+```
+
+The last two lines encode the link between a ReconstructedChargedParticle and an MCParticle where the matching is determined by the EICrecon [reconstruction algorithms](https://github.com/eic/EICrecon/tree/main/src/algorithms/reco) which generate the ReconstructedChargedParticle objects.
+
+::::::::::::::::::::::::::::::::::::::::::::: callout
+
+Compiling ROOT Macros:
+
+- If you are analysing a large number of events, you may wish to compile your macro to increase throughput. An example of how you can create and compile a root macro is included in the [Exercise Scripts section](../learners/exercise-scripts.md#compiled-root-scripts).
+
+:::::::::::::::::::::::::::::::::::::::::::::
+
+### Efficiency Analysis
+
+::::::::::::::::::::::::::::::::::::::::::::: callout
+
+Hint:
+Refer to [the script template](../learners/exercise-scripts.md#efficiencyanalysisc) if you're having trouble putting things in the right place.
+
+:::::::::::::::::::::::::::::::::::::::::::::
+
+Now that we have access to the data we need we will begin constructing our efficiency plots, starting with efficiency as a function of the true particle pseudorapidity. The basic strategy is outlined below:
+
+1. Loop over all events in the file
+2. Within each event, loop over all stable charged particles
+3. Identify the ReconstructedChargedParticle (if any) linked to the truth particle we are looking at
+4. Create and fill the necessary histograms
+
+Here is the code to implement these steps:
+
+```c++
+// Define Histograms
+TH1D *partEta = new TH1D("partEta","Eta of Thrown Charged Particles;Eta",100,-5.,5.);
+TH1D *matchedPartEta = new TH1D("matchedPartEta","Eta of Thrown Charged Particles That Have Matching Track",100,-5.,5.);
+
+TH1D *matchedPartTrackDeltaR = new TH1D("matchedPartTrackDeltaR","Delta R Between Matching Thrown and Reconstructed Charged Particle",5000,0.,5.);
+
+while(tree_reader.Next()) { // Loop over events
+
+  for(unsigned int i=0; i<partGenStat.GetSize(); i++) // Loop over thrown particles
+    {
+	    if(partGenStat[i] == 1) // Select stable thrown particles
+	      {
+	        int pdg = TMath::Abs(partPdg[i]);
+
+	        if(pdg == 11 || pdg == 13 || pdg == 211 || pdg == 321 || pdg == 2212) // Look at charged particles (electrons, muons, pions, kaons, protons)
+	          {
+		          TVector3 trueMom(partMomX[i],partMomY[i],partMomZ[i]);
+
+		          float trueEta = trueMom.PseudoRapidity();
+		          float truePhi = trueMom.Phi();
+	
+		          partEta->Fill(trueEta);
+
+              // Loop over links to find matching ReconstructedChargedParticle
+		          for(unsigned int j=0; j<simuAssoc.GetSize(); j++)
+		            {
+		              if(simuAssoc[j] == i) // Find link index matching the index of the thrown particle we are looking at
+		                {
+			                TVector3 recMom(trackMomX[recoAssoc[j]],trackMomY[recoAssoc[j]],trackMomZ[recoAssoc[j]]); // recoAssoc[j] is the index of the matched ReconstructedChargedParticle
+
+                      // Check the distance between the thrown and reconstructed particle
+			                float deltaEta = trueEta - recMom.PseudoRapidity();
+			                float deltaPhi = TVector2::Phi_mpi_pi(truePhi - recMom.Phi());
+			                float deltaR = TMath::Sqrt(deltaEta*deltaEta + deltaPhi*deltaPhi);
+
+			                matchedPartTrackDeltaR->Fill(deltaR);
+
+			                matchedPartEta->Fill(trueEta); // Plot the thrown eta if a matched ReconstructedChargedParticle was found
+                    }
+                }
+            }
+        }
+    }
+}
+```
+
+We should now have everything we need to find the track efficiency as a function of pseudorapidity. To run the macro and produce an output file containing the histograms we defined, simply type `root -l -q trackAnalysis.C`. After the macro runs, you can open the root file to inspect the histograms. The efficiency can be found by taking the ratio of matchedPartEta over partEta.
+
+::::::::::::::::::::::::::::::::::::::::::::: callout
+
+Question:
+
+- Do the histogram ranges make sense?
+- We plot the distance between thrown and reconstructed charged partices, does this distribution look reasonable?
+- When filling the matchedPartEta histogram (the numerator in our efficiency), why do we use again the true thrown eta instead of the linked reconstructed eta?
+
+:::::::::::::::::::::::::::::::::::::::::::::
+
+::::::::::::::::::::::::::::::::::::::::::::: challenge
+
+## Exercise
+
+For all **scattered electrons**, **charged pions** and **protons** in our events:
+
+- Find the efficiency as a function of particle momentum. Are there cuts on any other quantities you should place to get a sensible result?
+- Find the efficiency for some 2-D correlations: momentum vs eta; phi vs eta
+- Plot some kinematic distributions (momentum, eta, etc) for all ReconstructedChargedParticles, not just those that are linked to a thrown particle
+
+:::::::::::::::  solution
+
+Build the efficiency exactly as for eta, but fill numerator/denominator histograms in the relevant
+kinematic variable and divide at the end. Select each species by its PDG code (11, 211, 2212) and
+require `generatorStatus == 1`. A momentum acceptance cut is usually needed to avoid dividing by
+near-empty bins at very low momentum. For the 2-D correlations, fill 2-D histograms of the thrown
+quantity (denominator) and the matched-thrown quantity (numerator) and divide. See the
+[efficiency script template](../learners/exercise-scripts.md#efficiencyanalysisc) for a worked
+version.
+
+:::::::::::::::
+
+:::::::::::::::::::::::::::::::::::::::::::::
+
+### Resolution Analysis
+
+::::::::::::::::::::::::::::::::::::::::::::: callout
+
+Hint:
+Refer to [the script template](../learners/exercise-scripts.md#resolutionanalysisc) if you're having trouble putting things in the right place.
+
+:::::::::::::::::::::::::::::::::::::::::::::
+
+Next, we will look at track momentum resolution, that is, how well the momentum of the reconstructed track matches that of the thrown particle. We should have all of the "infrastructure" we need in place to do the analysis, we just need to define the appropriate quantities and make the histograms. It only makes sense to define the resolution for tracks and particles which are linked with one another, so we will work within the loop over links. Define the resolution expression and fill a simple histogram:
+
+```c++
+TH1D *trackMomentumRes = new TH1D("trackMomentumRes","Track Momentum Resolution",2000,-10.,10.);
+...
+// Loop over links to find matching ReconstructedChargedParticle
+for(unsigned int j=0; j<simuAssoc.GetSize(); j++)
+  {
+    if(simuAssoc[j] == i) // Find link index matching the index of the thrown particle we are looking at
+      {
+        ...
+        double momRes = (recMom.Mag() - trueMom.Mag())/trueMom.Mag();
+
+        trackMomentumRes->Fill(momRes);
+      }
+  }
+```
+
+While this plot will give us a sense of what the tracking resolution is, we don't expect the resolution to be constant for all momenta or eta. We can get a more complete picture by plotting the resolution as a function of different kinematic quantities.
+
+::::::::::::::::::::::::::::::::::::::::::::: challenge
+
+## Exercise
+
+For all **scattered electrons**, **charged pions** and **protons** in our events:
+
+- Make 2-D plots of resolution vs true momentum and vs true pseudorapidity.
+
+:::::::::::::::  solution
+
+Inside the link loop, compute `momRes = (recMom.Mag() - trueMom.Mag())/trueMom.Mag()` and
+fill a 2-D histogram with the true momentum (or true pseudorapidity) on one axis and `momRes` on the
+other, once per matched particle of the chosen species. Profiling these 2-D histograms (or taking
+the width of `momRes` in slices) gives the resolution as a function of the kinematic variable. See
+the [resolution script template](../learners/exercise-scripts.md#resolutionanalysisc).
+
+:::::::::::::::
+
+:::::::::::::::::::::::::::::::::::::::::::::
+
+::::::::::::::::::::::::::::::::::::::::::::: callout
+
+Question:
+
+- Will the histogram ranges for each particle species be the same?
+- Could we present the resolution values in a more understandable way?
+
+:::::::::::::::::::::::::::::::::::::::::::::
+
+-->
 <div id="keypoints1" class="callout keypoints">
 <div class="callout-square">
 <i class="callout-icon" data-feather="key"></i>
@@ -2299,7 +1100,7 @@ will be provided in the near future.</strong></p>
 <div class="callout-content">
 <ul>
 <li>Flat tree structure provides flexibility in analysis.</li>
-<li>The ReconstructedChargedParticles branch holds information on
+<li>The ReconstructedChargedParticles collection holds information on
 reconstructed tracks.</li>
 </ul>
 </div>
