@@ -53,17 +53,13 @@ episodes:
 - 01-introduction.md
 - 02-reconstruction-output.md
 - 03-analysis.md
-- 04-full_chain_analysis.md
-- 05-additional-resources.md
+- 04-additional-resources.md
 
 # Information for Learners
 learners:
 - setup.md
 - reference.md
-- branch-dictionary.md
 - exercise-scripts.md
-- tree-pruning-script.md
-- examples-repo.md
 - discuss.md
 
 # Information for Instructors
